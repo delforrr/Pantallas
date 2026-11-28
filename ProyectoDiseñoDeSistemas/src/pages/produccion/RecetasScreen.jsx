@@ -122,6 +122,7 @@ export const RecetasScreen = () => {
 
   // Guardar receta (Crear o Actualizar)
   const handleSave = () => {
+    if (!formState.codigoProducto) return;
     if (!formState.categoria || !Number.isFinite(Number(formState.rendimientoBase)) || Number(formState.rendimientoBase) <= 0) {
       setSnackbar({ open: true, message: 'Seleccioná la clasificación e ingresá un rendimiento mayor a cero.', severity: 'warning' });
       return;
@@ -203,6 +204,7 @@ export const RecetasScreen = () => {
           handleSave();
         }}
         action={editingReceta ? 'Guardar cambios' : 'Crear receta'}
+        submitDisabled={!formState.codigoProducto}
       >
         <FormSection number={1} title="Producto y rendimiento">
           <Grid container spacing={2}>
@@ -226,6 +228,7 @@ export const RecetasScreen = () => {
                   size="small"
                   type="number"
                   label="Tiempo (min)"
+                  disabled={!formState.codigoProducto}
                   value={formState.tiempoElaboracionMin}
                   onChange={(e) => setFormState({ ...formState, tiempoElaboracionMin: Number(e.target.value) })}
                 />
@@ -237,6 +240,7 @@ export const RecetasScreen = () => {
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
               <IngredientesReceta
+                disabled={!formState.codigoProducto}
                 items={formState.ingredientes}
                 onChange={ingredientes => setFormState(prev => ({ ...prev, ingredientes }))}
               />
@@ -249,6 +253,7 @@ export const RecetasScreen = () => {
                 minRows={5}
                 maxRows={5}
                 label="Pasos de elaboración"
+                disabled={!formState.codigoProducto}
                 placeholder="Describí el procedimiento de elaboración"
                 value={formState.pasos}
                 onChange={(e) => setFormState((prev) => ({ ...prev, pasos: e.target.value }))}

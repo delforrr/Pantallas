@@ -47,7 +47,7 @@ export default function SelectorProductoReceta({ value, onChange, rendimiento, o
       noOptionsText="No se encontraron coincidencias"
       renderInput={params => <TextField {...params} label="Buscar producto" placeholder="Escribí el nombre del producto" size="small" required />}
       sx={{ flex: { sm: '1 1 220px' }, width: { xs: '100%', sm: 'auto' }, minWidth: 0 }} />
-    <TextField size="small" type="number" label="Rendimiento (kg)" value={rendimiento}
+    <TextField size="small" type="number" label="Rendimiento (kg)" value={rendimiento} disabled={!seleccionado}
       onChange={event => onRendimientoChange(event.target.value)} required
       slotProps={{ htmlInput: { min: 0.01, step: 'any' } }}
       sx={{ width: { xs: '100%', sm: 145 }, flexShrink: 0 }} />
