@@ -12,19 +12,26 @@ import CloseIcon from '@mui/icons-material/Close';
 import PaidIcon from '@mui/icons-material/Paid';
 import PrintIcon from '@mui/icons-material/Print';
 
-import { INITIAL_COMPROBANTES_PAGO, INITIAL_CLIENTES, MEDIOS_DE_PAGO } from './mockData';
-import { obtenerPedidos } from './pedidosStore';
+import { INITIAL_COMPROBANTES_PAGO, MEDIOS_DE_PAGO } from './mockData';
+import { readCobroDraft, clearCobroDraft } from './cobroDraft';
+import { obtenerClientes } from './clientesStore';
+import { obtenerPedidos, guardarPedidos } from './pedidosStore';
 import { obtenerComprobantesVenta, guardarComprobantesVenta } from './comprobantesVentaStore';
 import { ComprobanteDocumentWrapper, DetalleItemsVentasTable } from '../../components/ventas';
 
 export const ComprobantesPagoScreen = () => {
+  const regresoCobro = useMemo(() => {
+    const borrador = readCobroDraft();
+    if (borrador) clearCobroDraft();
+    return borrador;
+  }, []);
   const [pagos, setPagos] = useState(INITIAL_COMPROBANTES_PAGO);
-  const [clientesList, setClientesList] = useState(INITIAL_CLIENTES);
+  const [clientesList, setClientesList] = useState(() => obtenerClientes().map(cliente => ({ ...cliente })));
   const [searchTerm, setSearchTerm] = useState('');
   const [medioFilter, setMedioFilter] = useState('TODOS');
 
   // Modales
-  const [openForm, setOpenForm] = useState(false);
+  const [openForm, setOpenForm] = useState(Boolean(regresoCobro));
   const [formError, setFormError] = useState('');
   const [openDetail, setOpenDetail] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
@@ -44,7 +51,14 @@ export const ComprobantesPagoScreen = () => {
     observaciones: '',
   };
 
-  const [formData, setFormData] = useState(initialFormState);
+  const [formData, setFormData] = useState(() => regresoCobro
+    ? {
+      ...initialFormState,
+      ...emisionActual(),
+      nroComprobantePago: `PAG-2026-00${pagos.length + 105}`,
+      ...regresoCobro,
+    }
+    : initialFormState);
 
   // Filtrado
   const filteredPagos = useMemo(() => {
@@ -128,6 +142,9 @@ export const ComprobantesPagoScreen = () => {
         ? { ...v, estado: monto >= saldo ? 'Pagada' : 'Pendiente de Cobro' }
         : v));
     }
+    guardarPedidos(obtenerPedidos().map((p) => p.idComprobantePedidoCliente === pedidoObj.idComprobantePedidoCliente
+      ? { ...p, señaPagada: Number(p.señaPagada || 0) + monto, medioPago: medioObj.descripcion }
+      : p));
     setOpenForm(false);
   };
 

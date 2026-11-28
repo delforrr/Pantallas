@@ -18,6 +18,7 @@ import PriceCheckIcon from '@mui/icons-material/PriceCheck';
 import ChangeCircleIcon from '@mui/icons-material/ChangeCircle';
 
 import { INITIAL_PRESUPUESTOS, MEDIOS_DE_PAGO } from './mockData';
+import { saveCobroDraft } from './cobroDraft';
 import { obtenerClientes, guardarClientes } from './clientesStore';
 import { obtenerPedidos, guardarPedidos } from './pedidosStore';
 import { DetalleItemsVentasTable, ComprobanteDocumentWrapper } from '../../components/ventas';
@@ -68,7 +69,7 @@ export const PedidosScreen = () => {
   const [isEditing, setIsEditing] = useState(false);
 
   // Registrar Pago Form
-  const [montoPago, setMontoPago] = useState('');
+  const [modoPago, setModoPago] = useState('');
   const [idMedioDePagoCliente, setIdMedioDePagoCliente] = useState('');
 
   // Form State Inicial Pedido
@@ -192,6 +193,9 @@ export const PedidosScreen = () => {
     return subtotalForm - desc;
   }, [subtotalForm, formData.descuentoAplicado, esSinCargo]);
 
+  const saldoPago = selectedPedido ? Math.max(0, Number(selectedPedido.total) - Number(selectedPedido.señaPagada || 0)) : 0;
+  const montoSenia = selectedPedido ? Math.round(Number(selectedPedido.total) * 0.5 * 100) / 100 : 0;
+
   // Handlers
   const handleOpenNewForm = (tipoEspecial = 'REGULAR') => {
     setIsEditing(false);
@@ -252,7 +256,7 @@ export const PedidosScreen = () => {
 
   const handleOpenRegistrarPagoModal = (item) => {
     setSelectedPedido(item);
-    setMontoPago('');
+    setModoPago('');
     setIdMedioDePagoCliente('');
     setOpenRegistrarPago(true);
   };
@@ -313,20 +317,39 @@ export const PedidosScreen = () => {
   };
 
   const handleRegistrarPagoConfirm = () => {
-    if (!idMedioDePagoCliente || !Number.isFinite(Number(montoPago)) || Number(montoPago) <= 0) return;
+    if (!idMedioDePagoCliente || !['COMPLETO', 'SENIA'].includes(modoPago)) return;
+    const monto = modoPago === 'SENIA' ? montoSenia : saldoPago;
+    if (monto <= 0) return;
+    const medio = MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(idMedioDePagoCliente))?.descripcion;
     actualizarPedidos((prev) =>
-      prev.map((p) => {
-        if (p.idComprobantePedidoCliente === selectedPedido.idComprobantePedidoCliente) {
-          const nuevaSeña = p.señaPagada + parseFloat(montoPago || 0);
-          return {
-            ...p,
-            señaPagada: nuevaSeña,
-          };
+      prev.map((p) => p.idComprobantePedidoCliente === selectedPedido.idComprobantePedidoCliente
+        ? {
+          ...p,
+          señaPagada: Number(p.señaPagada || 0) + monto,
+          medioPago: medio || p.medioPago,
         }
-        return p;
-      })
+        : p)
     );
     setOpenRegistrarPago(false);
+    setModoPago('');
+  };
+
+  const handleCobrarMinorista = () => {
+    if (!idMedioDePagoCliente) return;
+    const medio = MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(idMedioDePagoCliente))?.descripcion || selectedPedido.medioPago;
+    const saldo = Math.max(0, Number(selectedPedido.total) - Number(selectedPedido.señaPagada || 0));
+    saveCobroDraft({
+      idCliente: selectedPedido.idCliente,
+      idComprobantePedidoCliente: selectedPedido.idComprobantePedidoCliente,
+      nroPedido: selectedPedido.nroPedido,
+      idMedioDePagoCliente: Number(idMedioDePagoCliente),
+      medioPago: medio,
+      montoAbonado: saldo,
+      concepto: `Cobro pedido ${selectedPedido.nroPedido}`,
+      observaciones: '',
+    });
+    setOpenRegistrarPago(false);
+    navigate('comprobantes_pago');
   };
 
   const handleDeleteConfirm = () => {
@@ -352,6 +375,37 @@ export const PedidosScreen = () => {
   if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError} isEditing={isEditing} subtotal={subtotalForm} total={totalForm} onSelectPresupuesto={handleSelectPresupuesto} />;
 
+  if (openRegistrarPago && selectedPedido?.tipoPedido === 'Minorista') return (<FormPage open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} title="Cobrar pedido minorista" actions={<>
+          <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
+          <Button variant="contained" color="success" onClick={handleCobrarMinorista}>Cobrar</Button>
+        </>}>
+ <FormBlock>
+          {selectedPedido && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Box>
+                <Typography variant="body2" color="text.secondary">Pedido</Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{selectedPedido.nroPedido}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="body2" color="text.secondary">Cliente</Typography>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{selectedPedido.clienteNombre}</Typography>
+              </Box>
+              <DetalleItemsVentasTable items={selectedPedido.items || []} readOnly esCanjeOReclamo={selectedPedido.esCanje} />
+              <Typography variant="h6" sx={{ fontWeight: 800, color: 'primary.main' }}>
+                Total a cobrar: ${selectedPedido.total.toLocaleString()}
+              </Typography>
+              <FormControl fullWidth size="small">
+                <InputLabel>Medio de Pago</InputLabel>
+                <Select size="small" value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
+                  {MEDIOS_DE_PAGO.map((m) => (
+                    <MenuItem key={m.idMedioDePagoCliente} value={m.idMedioDePagoCliente}>{m.descripcion}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          )}
+        </FormBlock>
+ </FormPage>);
   if (openRegistrarPago) return (<FormPage open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} title={<>Registrar Pago / Seña</>} actions={<>
           <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
           <Button variant="contained" color="success" onClick={handleRegistrarPagoConfirm}>Confirmar Pago</Button>
@@ -362,7 +416,16 @@ export const PedidosScreen = () => {
               <Typography variant="body2">
                 Pedido: <strong>{selectedPedido.nroPedido}</strong>
               </Typography>
-              <TextField label="Monto a Cobrar ($)" type="number" fullWidth size="small" value={montoPago} onChange={(e) => setMontoPago(e.target.value)} />
+              <FormControl fullWidth size="small">
+                <InputLabel>Tipo de cobro</InputLabel>
+                <Select size="small" value={modoPago} label="Tipo de cobro" onChange={(e) => setModoPago(e.target.value)}>
+                  <MenuItem value="COMPLETO">Pago completo (${saldoPago.toLocaleString()})</MenuItem>
+                  <MenuItem value="SENIA" disabled={Number(selectedPedido.señaPagada || 0) > 0}>Seña 50% (${montoSenia.toLocaleString()})</MenuItem>
+                </Select>
+              </FormControl>
+              {modoPago && <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                Monto a cobrar: ${(modoPago === 'SENIA' ? montoSenia : saldoPago).toLocaleString()}
+              </Typography>}
               <FormControl fullWidth size="small">
                 <InputLabel>Medio de Pago</InputLabel>
                 <Select size="small" value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
@@ -487,7 +550,7 @@ export const PedidosScreen = () => {
                   <TableCell>{getStatusChip(pedido.estadoPedido)}</TableCell>
                   <TableCell align="center">
                     {pedido.total > 0 && pedido.señaPagada < pedido.total && (
-                      <RecordIcon label="Registrar Pago / Seña" color="success" onClick={() => handleOpenRegistrarPagoModal(pedido)}>
+                      <RecordIcon label={pedido.tipoPedido === 'Minorista' ? 'Cobrar' : 'Registrar Pago / Seña'} color="success" onClick={() => handleOpenRegistrarPagoModal(pedido)}>
                         <PriceCheckIcon fontSize="small" />
                       </RecordIcon>
                     )}
