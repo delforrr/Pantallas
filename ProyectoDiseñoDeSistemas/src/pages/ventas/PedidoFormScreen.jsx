@@ -1,6 +1,5 @@
-import { Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Checkbox, Chip, FormControlLabel, MenuItem, TextField, Typography } from '@mui/material';
 import { INITIAL_PRESUPUESTOS, INITIAL_COMPROBANTES_VENTA, CATALOGO_PRODUCTOS_VENTAS, MEDIOS_DE_PAGO, DIAS_ENTREGA_SEMANAL, calcularEstadoMoroso } from './mockData';
-import { ClienteMorosoAlert } from '../../components/ventas';
 import { BuscadorDocumento, CamposDocumento, ClienteDocumento, FormularioDocumento, ImporteDocumento, ProductosDocumento } from '../../components/ventas/DocumentoFormUI';
 
 export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCliente, onIrAClientes, onSelectPresupuesto, onSave, onCancel, isEditing, subtotal, total, error }) {
@@ -27,7 +26,7 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
   });
   return <FormularioDocumento title={isEditing ? 'Editar pedido' : datos.esCanje ? 'Nuevo canje' : datos.esDonacion ? 'Nueva donación' : 'Nuevo pedido'}
     onCancel={onCancel} onSave={onSave} action={isEditing ? 'Guardar cambios' : 'Guardar pedido'} canSave={!sinBase && datos.items.length > 0} error={error} maxWidth={1000}>
-    {cliente && calcularEstadoMoroso(cliente, INITIAL_COMPROBANTES_VENTA).esMoroso && <ClienteMorosoAlert cliente={cliente} comprobantesVenta={INITIAL_COMPROBANTES_VENTA} />}
+    {cliente && calcularEstadoMoroso(cliente, INITIAL_COMPROBANTES_VENTA).esMoroso && <Chip label="Cliente Moroso" color="error" size="small" sx={{ mb: 2, fontWeight: 700 }} />}
     <CamposDocumento columns={mayorista ? 5 : 4}>
       <Box sx={{ gridColumn: 'span 2' }}>
         <ClienteDocumento clientes={clientes} value={datos.idCliente} onCreate={onIrAClientes ? undefined : onCreateCliente} onIrAClientes={onIrAClientes}

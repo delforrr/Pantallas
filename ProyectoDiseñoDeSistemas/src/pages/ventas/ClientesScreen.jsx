@@ -55,7 +55,6 @@ import EmailIcon from '@mui/icons-material/Email';
 
 import { INITIAL_COMPROBANTES_VENTA, calcularEstadoMoroso } from './mockData';
 import { obtenerClientes, guardarClientes, clienteParaDocumentos } from './clientesStore';
-import { ClienteMorosoAlert } from '../../components/ventas';
 import { SummaryCards, RecordIcon } from '../../components/shared/ModuleUI';
 
 export const ClientesScreen = () => {
@@ -578,11 +577,6 @@ export const ClientesScreen = () => {
                     </Box>
                   </Box>
                 </Paper>
-
-                {/* Alerta si es moroso */}
-                {morosidad.esMoroso && (
-                  <ClienteMorosoAlert cliente={selectedCliente} comprobantesVenta={INITIAL_COMPROBANTES_VENTA} />
-                )}
 
                 <Grid container spacing={3}>
                   {/* Sección 1: Datos de Contacto y Domicilio */}
