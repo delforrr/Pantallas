@@ -1,12 +1,13 @@
 import FormPage, { FormBlock } from '../../components/shared/FormPage';
-import { money, pendingItems } from './logic';
+import { itemTotal, pendingItems } from './logic';
 import StockRecibido from '../../components/compras/StockRecibido';
+import MateriasPrimasOrdenList from '../../components/compras/MateriasPrimasOrdenList';
 import ComprobanteDetalle from '../../components/compras/ComprobanteDetalle';
 import { ModuleSurface, FormSection, FormDialog, SummaryCards, ListToolbar, RecordsView, RecordIcon, StatusChip } from "../../components/compras/ModuleUI";
 import RecepcionForm from '../../components/compras/RecepcionForm';
 import { initialReceptionState } from './mockData';
 import { useState, useMemo } from "react";
-import { Box, Paper, Typography, Button, TextField, InputAdornment, FormControl, InputLabel, Select, MenuItem, Stack, Alert, Grid, Tabs, Tab } from "@mui/material";
+import { Box, Paper, Typography, Button, TextField, FormControl, InputLabel, Select, MenuItem, Stack, Alert, Grid, Tabs, Tab } from "@mui/material";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import PaymentIcon from "@mui/icons-material/Payment";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
@@ -39,12 +40,11 @@ const nuevaFactura = () => ({
     fechaEmision: '',
     fechaVencimiento: "",
     condicionPago: '',
-    netoGravado: '',
-    iva21: '',
-    total: '',
+    items: [],
     estado: "Pendiente de Pago",
     documentoUrl: ""
   });
+const nextFacturaNumber = facturas => `FC-A-000${facturas.length + 1}-0000${getSecureRandomSuffix()}`;
 
 export const FacturasRemitosScreen = () => {
   const [currentTab, setCurrentTab] = useState(0);
@@ -76,6 +76,7 @@ export const FacturasRemitosScreen = () => {
 
   // Forms
   const [facturaForm, setFacturaForm] = useState(nuevaFactura);
+  const ordenesProveedor = INITIAL_ORDENES_COMPRA.filter(o => Number(o.proveedorId) === Number(facturaForm.proveedorId));
   const [pagoForm, setPagoForm] = useState({
     medioPago: '',
     documentoUrl: ""
@@ -119,11 +120,11 @@ export const FacturasRemitosScreen = () => {
   const handleSaveFactura = e => {
     e.preventDefault();
     const prov = INITIAL_PROVEEDORES.find(p => p.id === Number(facturaForm.proveedorId));
-    const neto = Number(facturaForm.netoGravado);
+    const neto = itemTotal(facturaForm.items);
     const iva = Math.round(neto * 0.21);
     const total = neto + iva;
     const newFactura = {
-      id: facturaForm.id || `FC-A-000${facturas.length + 1}-0000${getSecureRandomSuffix()}`,
+      id: facturaForm.id || nextFacturaNumber(facturas),
       ordenCompraId: facturaForm.ordenCompraId,
       proveedorId: prov?.id || 1,
       proveedorNombre: prov?.razonSocial || "Proveedor S.A.",
@@ -134,12 +135,23 @@ export const FacturasRemitosScreen = () => {
       netoGravado: neto,
       iva21: iva,
       total,
+      items: facturaForm.items.map(item => ({
+        ...item,
+        cantidad: Number(item.cantidad),
+        precioUnitario: Number(item.precioUnitario),
+        subtotal: itemTotal([item])
+      })),
       estado: facturaForm.estado,
       comprobantePagoId: null,
       documentoUrl: facturaForm.documentoUrl
     };
     setFacturas(prev => [newFactura, ...prev]);
     setOpenNewFactura(false);
+  };
+
+  const abrirNuevaFactura = () => {
+    setFacturaForm({ ...nuevaFactura(), id: nextFacturaNumber(facturas) });
+    setOpenNewFactura(true);
   };
 
   // Registrar Pago a Factura
@@ -240,22 +252,15 @@ export const FacturasRemitosScreen = () => {
               xs: 12,
               sm: 6
             }}>
-                <TextField fullWidth size="small" label="Nº de Factura Oficial" placeholder="FC-A-0001-0000XXXX" value={facturaForm.id} onChange={e => setFacturaForm({
-                ...facturaForm,
-                id: e.target.value
-              })} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
                 <FormControl fullWidth size="small">
                   <InputLabel id="factura-prov-label">
                     Proveedor Emisor
                   </InputLabel>
                   <Select required size="small" labelId="factura-prov-label" value={facturaForm.proveedorId} label="Proveedor Emisor" onChange={e => setFacturaForm({
                   ...facturaForm,
-                  proveedorId: e.target.value
+                  proveedorId: e.target.value,
+                  ordenCompraId: '',
+                  items: []
                 })}>
                     {INITIAL_PROVEEDORES.map(p => <MenuItem key={p.id} value={p.id}>
                         {p.razonSocial}
@@ -271,11 +276,15 @@ export const FacturasRemitosScreen = () => {
                   <InputLabel id="factura-oc-label">
                     Orden de Compra Vinculada
                   </InputLabel>
-                  <Select size="small" labelId="factura-oc-label" value={facturaForm.ordenCompraId} label="Orden de Compra Vinculada" onChange={e => setFacturaForm({
-                  ...facturaForm,
-                  ordenCompraId: e.target.value
-                })}>
-                    {INITIAL_ORDENES_COMPRA.map(o => <MenuItem key={o.id} value={o.id}>
+                  <Select required size="small" labelId="factura-oc-label" value={facturaForm.ordenCompraId} label="Orden de Compra Vinculada" disabled={!facturaForm.proveedorId} onChange={e => {
+                  const orden = INITIAL_ORDENES_COMPRA.find(o => o.id === e.target.value);
+                  setFacturaForm({
+                    ...facturaForm,
+                    ordenCompraId: e.target.value,
+                    items: orden ? orden.items.map(item => ({ ...item })) : []
+                  });
+                }}>
+                    {ordenesProveedor.map(o => <MenuItem key={o.id} value={o.id}>
                         {o.id} - {o.proveedorNombre}
                       </MenuItem>)}
                   </Select>
@@ -316,18 +325,8 @@ export const FacturasRemitosScreen = () => {
             </Grid>
           </FormSection>
 
-          <FormSection number={3} title="Importes e IVA">
-            <Grid container spacing={3} sx={{ alignItems: 'center' }}>
-              <Grid size={{ xs: 12, sm: 5 }}>
-                <TextField size="small" fullWidth label="Neto gravado" type="number" value={facturaForm.netoGravado} onChange={event => setFacturaForm({ ...facturaForm, netoGravado: event.target.value })} slotProps={{ htmlInput: { step: '0.01', inputMode: 'decimal' }, input: { startAdornment: <InputAdornment position="start">$</InputAdornment> } }} required helperText="Importe sin IVA" />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 7 }}>
-                <Box component="dl" sx={{ m: 0, pl: { sm: 3 }, pt: { xs: 2, sm: 0 }, borderLeft: { sm: '1px solid' }, borderTop: { xs: '1px solid', sm: 0 }, borderColor: 'divider', fontVariantNumeric: 'tabular-nums' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pb: 1.5 }}><Typography component="dt" variant="body2" color="text.secondary">IVA · 21%</Typography><Typography component="dd" variant="body2" sx={{ m: 0, textAlign: 'right', fontWeight: 600 }}>{money(Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}><Typography component="dt" variant="subtitle2">Total a facturar</Typography><Typography component="dd" sx={{ m: 0, ml: 'auto', fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 750, textAlign: 'right', color: theme => theme.palette.mode === 'dark' ? 'primary.light' : 'primary.dark' }}>{money(Number(facturaForm.netoGravado || 0) + Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
-                </Box>
-              </Grid>
-            </Grid>
+          <FormSection number={3} title="Materias primas de la orden de compra">
+            {facturaForm.items.length > 0 ? <MateriasPrimasOrdenList key={facturaForm.ordenCompraId || 'sin-orden'} items={facturaForm.items} onChange={items => setFacturaForm(prev => ({ ...prev, items }))} /> : <Typography variant="body2" color="text.secondary">Seleccioná una orden de compra para cargar sus materias primas.</Typography>}
           </FormSection>
 
           {/* Sección 4: Carga de Comprobante / Factura Oficial */}
@@ -339,7 +338,7 @@ export const FacturasRemitosScreen = () => {
           </FormSection>
         </FormBlock>
 </FormPage>);
-  if (openNewRemito) return (<RecepcionForm state={receptionData} onClose={() => setOpenNewRemito(false)} onReceive={(next, receipt) => {
+  if (openNewRemito) return (<RecepcionForm state={receptionData} proveedores={INITIAL_PROVEEDORES} onClose={() => setOpenNewRemito(false)} onReceive={(next, receipt) => {
       setReceptionData(next);
       setOpenNewRemito(false);
       setReceptionNotice(`Remito ${receipt.id} confirmado. Cantidades aceptadas ingresadas al stock.`);
@@ -512,7 +511,7 @@ export const FacturasRemitosScreen = () => {
       value: receptionData.ordenes.filter(o => ['Enviada', 'Recibida Parcial'].includes(o.estado)).length,
       color: 'warning.main'
     }]} />
-      <RecordsView toolbar={<ListToolbar search={searchTerm} onSearch={setSearchTerm} status={statusFilter} onStatus={setStatusFilter} statuses={['Pendiente de Pago', 'Pagada', 'Anulada']} showStatus={currentTab === 0} onCreate={currentTab === 0 ? () => { setFacturaForm(nuevaFactura()); setOpenNewFactura(true); } : currentTab === 2 ? () => setOpenNewRemito(true) : undefined} createLabel={currentTab === 0 ? 'Registrar factura' : 'Registrar remito'} />} rows={currentTab === 0 ? filteredFacturas : currentTab === 1 ? filteredPagos : filteredRemitos} cardTitle={row => row.id} empty={searchTerm || statusFilter !== 'TODOS' ? 'No hay resultados para estos filtros.' : 'Todavía no hay documentos registrados.'} onClear={searchTerm || statusFilter !== 'TODOS' ? () => {
+      <RecordsView toolbar={<ListToolbar search={searchTerm} onSearch={setSearchTerm} status={statusFilter} onStatus={setStatusFilter} statuses={['Pendiente de Pago', 'Pagada', 'Anulada']} showStatus={currentTab === 0} onCreate={currentTab === 0 ? abrirNuevaFactura : currentTab === 2 ? () => setOpenNewRemito(true) : undefined} createLabel={currentTab === 0 ? 'Registrar factura' : 'Registrar remito'} />} rows={currentTab === 0 ? filteredFacturas : currentTab === 1 ? filteredPagos : filteredRemitos} cardTitle={row => row.id} empty={searchTerm || statusFilter !== 'TODOS' ? 'No hay resultados para estos filtros.' : 'Todavía no hay documentos registrados.'} onClear={searchTerm || statusFilter !== 'TODOS' ? () => {
       setSearchTerm('');
       setStatusFilter('TODOS');
     } : undefined} columns={[{
