@@ -70,13 +70,11 @@ export const PresupuestosScreen = () => {
     idCliente: '',
     tipoPedido: 'Evento (Mayorista)',
     fechaEmision: '2026-09-24',
-    validezHasta: '2026-10-01',
+    validezHasta: '',
     descuentoPorcentaje: DESCUENTO_MAYORISTA,
     observaciones: '',
     estado: 'Pendiente',
-    items: [
-      { idDetallePresupuestoCliente: 1, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 10, precioUnitario: 4500, subtotal: 45000 },
-    ],
+    items: [],
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -118,10 +116,8 @@ export const PresupuestosScreen = () => {
     const nextNum = Math.max(0, ...presupuestos.map(p => Number(p.nroPresupuesto.split('-').at(-1)) || 0)) + 1;
     const generatedNro = `PRE-2026-00${nextNum}`;
     const hoy = new Date();
-    const vencimiento = new Date(hoy);
-    vencimiento.setDate(vencimiento.getDate() + 7);
     const fechaLocal = fecha => new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    setFormData({ ...initialFormState, tipoPedido: 'Mayorista', nroPresupuesto: generatedNro, fechaEmision: fechaLocal(hoy), validezHasta: fechaLocal(vencimiento), items: [] });
+    setFormData({ ...initialFormState, tipoPedido: 'Mayorista', nroPresupuesto: generatedNro, fechaEmision: fechaLocal(hoy), validezHasta: '', items: [] });
     setOpenForm(true);
   };
 

@@ -34,7 +34,7 @@ export default function CobroFormScreen({ datos, clientes, onCreateCliente, onCh
   return <FormularioDocumento title="Registrar cobro" maxWidth={1000} onCancel={onCancel} onSave={onSave} action="Guardar recibo" canSave={Boolean(cliente && pedido && Number(datos.montoAbonado) > 0)} error={error}>
     <CamposDocumento columns={4}>
       <Box sx={{ gridColumn: 'span 2' }}>
-        <ClienteDocumento clientes={clientes} value={datos.idCliente} onCreate={onCreateCliente} onChange={c => cambiar({ idCliente: c?.idCliente ?? '', idComprobantePedidoCliente: '', idComprobanteVentaCliente: null, montoAbonado: 0 })} />
+        <ClienteDocumento clientes={clientes} value={datos.idCliente} onCreate={onCreateCliente} onChange={c => cambiar({ idCliente: c?.idCliente ?? '', idComprobantePedidoCliente: '', idComprobanteVentaCliente: null, montoAbonado: '' })} />
       </Box>
       <TextField select size="small" required disabled={!cliente} label="Pedido del cliente" value={datos.idComprobantePedidoCliente ?? ''} onChange={event => seleccionarPedido(event.target.value)} sx={{ gridColumn: 'span 2' }}>
         {pedidos.length === 0 && <MenuItem disabled value="">Sin pedidos para este cliente</MenuItem>}

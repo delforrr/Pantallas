@@ -1,3 +1,4 @@
+import FormPage from '../../components/shared/FormPage';
 import { useApp } from '../../context/AppContext';
 import { opciones } from '../administracion/catalogos';
 import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined';
@@ -10,7 +11,7 @@ import { useState } from 'react';
 import { Alert, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { FormSection, FormDialog, ListToolbar, ModuleSurface, RecordsView, StatusChip, RecordIcon, SummaryCards } from '../../components/mantenimiento/ModuleUI';
 import { INITIAL_MAQUINARIAS, INITIAL_ORDENES_MANTENIMIENTO } from './mockData';
-import { localNow, transitionOrder, createMaintenanceOrder } from './logic';
+import { transitionOrder, createMaintenanceOrder } from './logic';
 const states = ['Pendiente', 'En Proceso', 'Finalizada', 'Cancelada'];
 const machineStates = ['Operativa', 'En Mantenimiento', 'En Reparación', 'Fuera de Servicio'];
 export default function OrdenesMantScreen() {
@@ -30,8 +31,8 @@ export default function OrdenesMantScreen() {
   const blank = () => ({
     maquinariaId: '',
     empleadoId: '',
-    tipo: 'Preventivo',
-    fechaEmision: localNow().slice(0, 10),
+    tipo: '',
+    fechaEmision: '',
     descripcion: ''
   });
   const [form, setForm] = useState(null);
@@ -56,7 +57,7 @@ export default function OrdenesMantScreen() {
     event.preventDefault();
     const machine = maquinarias.find(m => m.id === Number(form.maquinariaId));
     const technician = tecnicos.find(t => String(t.id) === String(form.empleadoId));
-    if (!machine || !technician || !form.descripcion.trim()) {
+    if (!machine || !technician || !form.tipo || !form.descripcion.trim()) {
       setError('Seleccioná una máquina, un técnico y describí el trabajo previsto.');
       event.currentTarget.querySelector('[aria-invalid="true"], input, textarea')?.focus();
       return;
@@ -109,6 +110,62 @@ export default function OrdenesMantScreen() {
       });
     }}><CheckIcon /></RecordIcon>}{edit}{remove}</>;
   };
+  if (form) return (<FormPage open={Boolean(form)} onClose={closeForm} title={form?.id ? `Editar ${form.id}` : 'Nueva orden de mantenimiento'} status={form?.estado === 'Finalizada' ? 'Finalizada' : undefined} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Crear orden'}>
+      {form && <><FormSection number={1} title="Planificación del mantenimiento"><Grid container spacing={2}>
+      <Grid size={{
+            xs: 12,
+            sm: 6
+          }}><TextField size="small" autoFocus fullWidth required select label="Maquinaria" value={form.maquinariaId} onChange={e => setForm({
+              ...form,
+              maquinariaId: e.target.value
+            })} disabled={Boolean(form.id) && form.estado !== 'Pendiente'} error={Boolean(error) && !form.maquinariaId} helperText={!maquinarias.length ? 'Registrá una maquinaria antes de crear una orden.' : ''}>{maquinarias.map(m => <MenuItem key={m.id} value={m.id} sx={{
+                whiteSpace: 'normal'
+              }}>{m.codigo} · {m.nombre}</MenuItem>)}</TextField></Grid>
+      <Grid size={{
+            xs: 12,
+            sm: 6
+          }}><TextField size="small" fullWidth required select label="Técnico responsable" value={form.empleadoId} onChange={e => setForm({
+              ...form,
+              empleadoId: e.target.value
+            })} error={Boolean(error) && !form.empleadoId}>{tecnicos.map(t => <MenuItem key={t.id} value={t.id}>{t.nombre}</MenuItem>)}</TextField></Grid>
+      <Grid size={{
+            xs: 12,
+            sm: 6
+          }}><TextField size="small" fullWidth required select label="Tipo de mantenimiento" value={form.tipo} disabled={Boolean(form.id) && form.estado !== 'Pendiente'} onChange={e => setForm({
+              ...form,
+              tipo: e.target.value
+            })}>{['Preventivo', 'Correctivo'].map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}</TextField></Grid>
+      <Grid size={{
+            xs: 12,
+            sm: 6
+          }}><TextField size="small" fullWidth required type="date" label="Fecha de emisión" value={form.fechaEmision} onChange={e => setForm({
+              ...form,
+              fechaEmision: e.target.value
+            })} slotProps={{
+              inputLabel: {
+                shrink: true
+              }
+            }} /></Grid></Grid>
+      <TextField size="small" required multiline minRows={3} label="Trabajo previsto / fallo observado" value={form.descripcion} onChange={e => setForm({
+          ...form,
+          descripcion: e.target.value
+        })} error={Boolean(error) && !form.descripcion.trim()} helperText={error && !form.descripcion.trim() ? 'Describí el trabajo antes de emitir la orden.' : 'Incluí las observaciones y los repuestos previstos, si corresponde.'} /></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
+    </FormPage>);
+  if (closing) return (<FormPage open={Boolean(closing)} onClose={() => setClosing(null)} title={`Finalizar ${closing?.id || 'mantenimiento'}`} action="Finalizar mantenimiento" onSubmit={event => {
+      event.preventDefault();
+      if (change(ordenes.find(o => o.id === closing.id), 'Finalizada', {
+        tareaRealizada: closing.tareaRealizada,
+        estadoMaquina: closing.estadoMaquina
+      })) setClosing(null);
+    }}>
+      {closing && <><FormSection number={1} title="Trabajo realizado y estado resultante"><TextField size="small" autoFocus required multiline minRows={3} label="Trabajo realizado y observaciones" value={closing.tareaRealizada} onChange={e => setClosing({
+          ...closing,
+          tareaRealizada: e.target.value
+        })} helperText="Incluí los repuestos utilizados en este texto, si corresponde." error={Boolean(error) && !closing.tareaRealizada.trim()} /><TextField size="small" sx={{ width: { xs: '100%', sm: '50%' } }} required select label="Estado resultante de la máquina" value={closing.estadoMaquina} onChange={e => setClosing({
+          ...closing,
+          estadoMaquina: e.target.value
+        })} error={Boolean(error) && !closing.estadoMaquina}>{machineStates.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}</TextField></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
+    </FormPage>);
   return <ModuleSurface>
     <Stack sx={{
       gap: 2
@@ -141,63 +198,9 @@ export default function OrdenesMantScreen() {
         render: o => <StatusChip value={o.estado} />
       }]} actions={actions} />
     </Stack>
-    <FormDialog open={Boolean(form)} onClose={closeForm} title={form?.id ? `Editar ${form.id}` : 'Nueva orden de mantenimiento'} status={form?.estado === 'Finalizada' ? 'Finalizada' : undefined} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Crear orden'}>
-      {form && <><FormSection number={1} title="Planificación del mantenimiento"><Grid container spacing={2}>
-      <Grid size={{
-            xs: 12,
-            sm: 6
-          }}><TextField autoFocus fullWidth required select label="Maquinaria" value={form.maquinariaId} onChange={e => setForm({
-              ...form,
-              maquinariaId: e.target.value
-            })} disabled={Boolean(form.id) && form.estado !== 'Pendiente'} error={Boolean(error) && !form.maquinariaId} helperText={!maquinarias.length ? 'Registrá una maquinaria antes de crear una orden.' : ''}>{maquinarias.map(m => <MenuItem key={m.id} value={m.id} sx={{
-                whiteSpace: 'normal'
-              }}>{m.codigo} · {m.nombre}</MenuItem>)}</TextField></Grid>
-      <Grid size={{
-            xs: 12,
-            sm: 6
-          }}><TextField fullWidth required select label="Técnico responsable" value={form.empleadoId} onChange={e => setForm({
-              ...form,
-              empleadoId: e.target.value
-            })} error={Boolean(error) && !form.empleadoId}>{tecnicos.map(t => <MenuItem key={t.id} value={t.id}>{t.nombre}</MenuItem>)}</TextField></Grid>
-      <Grid size={{
-            xs: 12,
-            sm: 6
-          }}><TextField fullWidth select label="Tipo de mantenimiento" value={form.tipo} disabled={Boolean(form.id) && form.estado !== 'Pendiente'} onChange={e => setForm({
-              ...form,
-              tipo: e.target.value
-            })}>{['Preventivo', 'Correctivo'].map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}</TextField></Grid>
-      <Grid size={{
-            xs: 12,
-            sm: 6
-          }}><TextField fullWidth required type="date" label="Fecha de emisión" value={form.fechaEmision} onChange={e => setForm({
-              ...form,
-              fechaEmision: e.target.value
-            })} slotProps={{
-              inputLabel: {
-                shrink: true
-              }
-            }} /></Grid></Grid>
-      <TextField required multiline minRows={3} label="Trabajo previsto / fallo observado" value={form.descripcion} onChange={e => setForm({
-          ...form,
-          descripcion: e.target.value
-        })} error={Boolean(error) && !form.descripcion.trim()} helperText={error && !form.descripcion.trim() ? 'Describí el trabajo antes de emitir la orden.' : 'Incluí las observaciones y los repuestos previstos, si corresponde.'} /></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
-    </FormDialog>
+
     <FormDialog open={Boolean(selected)} onClose={() => setDetailId(null)} title="Detalle de mantenimiento" footerActions={selected && actions(selected, false)}>{selected && <><OrdenMantenimientoDetalle orden={selected} /></>}</FormDialog>
-    <FormDialog open={Boolean(closing)} onClose={() => setClosing(null)} title={`Finalizar ${closing?.id || 'mantenimiento'}`} action="Finalizar mantenimiento" onSubmit={event => {
-      event.preventDefault();
-      if (change(ordenes.find(o => o.id === closing.id), 'Finalizada', {
-        tareaRealizada: closing.tareaRealizada,
-        estadoMaquina: closing.estadoMaquina
-      })) setClosing(null);
-    }}>
-      {closing && <><FormSection number={1} title="Trabajo realizado y estado resultante"><TextField autoFocus required multiline minRows={3} label="Trabajo realizado y observaciones" value={closing.tareaRealizada} onChange={e => setClosing({
-          ...closing,
-          tareaRealizada: e.target.value
-        })} helperText="Incluí los repuestos utilizados en este texto, si corresponde." error={Boolean(error) && !closing.tareaRealizada.trim()} /><TextField sx={{ width: { xs: '100%', sm: '50%' } }} required select label="Estado resultante de la máquina" value={closing.estadoMaquina} onChange={e => setClosing({
-          ...closing,
-          estadoMaquina: e.target.value
-        })} error={Boolean(error) && !closing.estadoMaquina}>{machineStates.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}</TextField></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
-    </FormDialog>
+
     <FormDialog open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Eliminar orden" action="Eliminar orden" onSubmit={event => {
       event.preventDefault();
       update('ordenes', previous => previous.filter(o => o.id !== deleting.id));

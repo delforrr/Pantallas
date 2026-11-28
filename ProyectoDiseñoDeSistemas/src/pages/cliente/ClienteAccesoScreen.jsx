@@ -68,7 +68,7 @@ export default function ClienteAccesoScreen() {
             <Typography variant="caption" color="text.secondary">{registro ? '¿Ya tenés cuenta?' : '¿No tenés cuenta?'}</Typography>
             <Button onClick={cambiarModo}>{registro ? 'Iniciar sesión' : 'Registrarme'}</Button>
           </Box>
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: 'block', textAlign: 'center', fontSize: 11 }}>Demo en memoria. {registro ? 'La cuenta estará disponible hasta recargar la página.' : 'cliente / cliente.'}</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: 'block', textAlign: 'center', fontSize: 11 }}>{registro ? '' : 'Cuenta de prueba: cliente / cliente.'}</Typography>
         </Paper>
         <Typography variant="caption" sx={{ position: 'relative', mt: { xs: 3, md: 4 }, color: 'primary.main', fontSize: 10, letterSpacing: '0.08em' }}>PASTAFAB · PASTAS HECHAS CON TRADICIÓN</Typography>
       </Box>

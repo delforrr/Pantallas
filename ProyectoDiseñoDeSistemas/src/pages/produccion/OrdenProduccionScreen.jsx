@@ -1,3 +1,7 @@
+import MaquinasAsignadasList from '../../components/produccion/MaquinasAsignadasList';
+import { cambiarEstadoProduccion, confirmarDocumentosProduccion, fechaActualProduccion } from './ordenProduccionLifecycle';
+import SelectorProductoProduccion from '../../components/produccion/SelectorProductoProduccion';
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { useNombreEstado } from '../../context/AppContext';
 import { useApp } from '../../context/AppContext';
 import { opciones } from '../administracion/catalogos';
@@ -33,7 +37,6 @@ import {
   ToggleButton,
   Snackbar,
   Divider,
-  Autocomplete,
   Tabs,
   Tab,
 } from '@mui/material';
@@ -84,21 +87,21 @@ const ESTADO_PRIORIDAD = {
 };
 
 // Genera la fecha de mañana en formato YYYY-MM-DD
-const getMananaFecha = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
-};
 
 export const OrdenProduccionScreen = () => {
   const nombreEstado = useNombreEstado();
   const { catalogos } = useApp();
   const empleados = catalogos.empleados.filter(e => e.area === 'Producción');
-  const inicial = opciones(empleados)[0];
-  const nombreEmpleado = e => e ? `${e.nombre} (${e.cargo})` : '';
+  const nombreEmpleado = e => e?.nombre || '';
   // Estado de datos en memoria
-  const [ordenes, setOrdenes] = useState(ORDENES_PRODUCCION_INICIALES);
-  const [notasPedido] = useState(NOTAS_PEDIDO_MP_INICIALES);
+  const [produccion, setProduccion] = useState(() => ({ ordenes: ORDENES_PRODUCCION_INICIALES.map(orden => ({
+    ...orden,
+    fechaInicio: ['En Proceso', 'Finalizada'].includes(orden.estado) ? orden.fechaInicio : null,
+    fechaFin: orden.estado === 'Finalizada' ? orden.fechaFin : null,
+  })), notasPedido: NOTAS_PEDIDO_MP_INICIALES }));
+  const { ordenes, notasPedido } = produccion;
+  const setOrdenes = actualizar => setProduccion(prev => ({ ...prev, ordenes: typeof actualizar === 'function' ? actualizar(prev.ordenes) : actualizar }));
+  const [ordenPorConfirmar, setOrdenPorConfirmar] = useState(null);
   const [materiasPrimas] = useState(MATERIAS_PRIMAS_INICIALES);
   const [recetas] = useState(RECETAS_INICIALES);
 
@@ -119,32 +122,17 @@ export const OrdenProduccionScreen = () => {
   const [editingOrdenId, setEditingOrdenId] = useState(null);
 
   // Formulario de orden (cabecera con atributos del diagrama UML)
-  const [formFechaInicio, setFormFechaInicio] = useState(getMananaFecha());
-  const [formFechaFin, setFormFechaFin] = useState(getMananaFecha());
-  const [formTurno, setFormTurno] = useState('Mañana (06:00 - 14:00)');
-  const [formIdEmpleado, setFormIdEmpleado] = useState(inicial?.id ?? '');
-  const [formResponsable, setFormResponsable] = useState(nombreEmpleado(inicial));
-  const [formMaquinasIds, setFormMaquinasIds] = useState([1, 3, 4]);
+  const [formTurno, setFormTurno] = useState('');
+  const [formIdEmpleado, setFormIdEmpleado] = useState('');
+  const [formMaquinasIds, setFormMaquinasIds] = useState([]);
   const [formObservaciones, setFormObservaciones] = useState('');
 
   // Productos cargados en la orden (DetalleOrdenDeProduccion)
-  const [formItems, setFormItems] = useState([
-    {
-      idProducto: 1,
-      idTipoDeProducto: 1,
-      idVariedad: 1,
-      cantidadPlanificada: 40,
-      cantidadProducida: 0,
-      recetaId: 'REC-001',
-      productoNombre: 'Ravioles de Ricota y Parmesano',
-      categoria: 'Pastas Rellenas',
-      cantidadKilos: 40,
-    },
-  ]);
+  const [formItems, setFormItems] = useState([]);
 
   // Controles para agregar un nuevo producto a la orden
-  const [selectedRecetaToAdd, setSelectedRecetaToAdd] = useState(recetas[1] || recetas[0] || null);
-  const [cantidadKilosToAdd, setCantidadKilosToAdd] = useState(20);
+  const [selectedRecetaToAdd, setSelectedRecetaToAdd] = useState(null);
+  const [cantidadKilosToAdd, setCantidadKilosToAdd] = useState('');
 
   // Datos para el modal de Nota de Pedido de Materia Prima
   const [notaPedidoData, setNotaPedidoData] = useState(null);
@@ -223,7 +211,7 @@ export const OrdenProduccionScreen = () => {
       ];
     });
 
-    setCantidadKilosToAdd(20);
+    setCantidadKilosToAdd('');
     setSnackbar({
       open: true,
       message: `"${selectedRecetaToAdd.nombreProducto}" (${cantidadKilosToAdd} kg) agregado a la orden.`,
@@ -236,35 +224,11 @@ export const OrdenProduccionScreen = () => {
   };
 
   // Genera y abre el modal de Nota de Pedido de Materia Prima consolidada
-  const handleGenerarNotaPedidoEnFormulario = () => {
-    if (formItems.length === 0) return;
-    const resultado = verificarDisponibilidadMultiplesProductos(formItems, recetas, materiasPrimas);
-    const newId = editingOrdenId || (ordenes.length + 1);
-    const codigoNP = `NP-2026-${String(newId).padStart(3, '0')}`;
-    const codigoOP = editingOrdenId
-      ? (ordenes.find((o) => o.idOrdenProduccion === editingOrdenId)?.numero || `OP #${100 + editingOrdenId - 1}`)
-      : `OP #${100 + ordenes.length}`;
 
-    setNotaPedidoData({
-      idNotaPedidoMP: newId,
-      codigoNotaPedido: codigoNP,
-      numeroNP: codigoNP,
-      idOrdenProduccion: newId,
-      numeroOrden: codigoOP,
-      ordenNumero: codigoOP,
-      fechaEmision: formFechaInicio || new Date().toISOString().split('T')[0],
-      fecha: formFechaInicio || new Date().toISOString().split('T')[0],
-      turno: formTurno,
-      responsable: formResponsable,
-      items: formItems,
-      ...resultado,
-      insumos: resultado.insumos || [],
-    });
-    setOpenNotaPedidoDialog(true);
-  };
 
   // Ver la Nota de Pedido de una orden ya guardada
   const handleVerNotaPedidoDeOrden = (orden) => {
+    setOrdenPorConfirmar(null);
     const itemsOrden =
       orden.items && orden.items.length > 0
         ? orden.items
@@ -333,28 +297,14 @@ export const OrdenProduccionScreen = () => {
 
   // Apertura de modales de nueva y edición
   const handleOpenNew = () => {
+    setOrdenPorConfirmar(null);
     setEditingOrdenId(null);
-    setFormItems([
-      {
-        idProducto: recetas[0]?.idProducto || 1,
-        idTipoDeProducto: recetas[0]?.idTipoDeProducto || 1,
-        idVariedad: recetas[0]?.idVariedad || 1,
-        cantidadPlanificada: 40,
-        cantidadProducida: 0,
-        recetaId: recetas[0]?.id || 'REC-001',
-        productoNombre: recetas[0]?.nombreProducto || 'Ravioles de Ricota y Parmesano',
-        categoria: recetas[0]?.categoria || 'Pastas Rellenas',
-        cantidadKilos: 40,
-      },
-    ]);
-    setSelectedRecetaToAdd(recetas[1] || recetas[0] || null);
-    setCantidadKilosToAdd(20);
-    setFormFechaInicio(getMananaFecha());
-    setFormFechaFin(getMananaFecha());
-    setFormTurno('Mañana (06:00 - 14:00)');
-    setFormIdEmpleado(inicial?.id ?? '');
-    setFormResponsable(nombreEmpleado(inicial));
-    setFormMaquinasIds([1, 3, 4]);
+    setFormItems([]);
+    setSelectedRecetaToAdd(null);
+    setCantidadKilosToAdd('');
+    setFormTurno('');
+    setFormIdEmpleado('');
+    setFormMaquinasIds([]);
     setFormObservaciones('');
     setOpenNewDialog(true);
   };
@@ -386,13 +336,10 @@ export const OrdenProduccionScreen = () => {
             },
           ];
     setFormItems(itemsOrden);
-    setSelectedRecetaToAdd(recetas[0] || null);
-    setCantidadKilosToAdd(20);
-    setFormFechaInicio(orden.fechaInicio || orden.fechaProgramada);
-    setFormFechaFin(orden.fechaFin || orden.fechaProgramada);
+    setSelectedRecetaToAdd(null);
+    setCantidadKilosToAdd('');
     setFormTurno(orden.turno);
     setFormIdEmpleado(orden.idEmpleado || 1);
-    setFormResponsable(orden.responsable);
     const idsMaquinas =
       orden.maquinariaProduccion && orden.maquinariaProduccion.length > 0
         ? orden.maquinariaProduccion.map((m) => m.idMaquinaria)
@@ -406,26 +353,9 @@ export const OrdenProduccionScreen = () => {
   };
 
   const handleCambiarEstado = (id, nuevoEstado) => {
-    setOrdenes((prev) =>
-      prev.map((o) => {
-        if (o.id !== id) return o;
-        const actualizado = { ...o, estado: nuevoEstado };
-        if (nuevoEstado === 'Finalizada') {
-          const itemsFinalizados = (o.items || []).map((it) => ({
-            ...it,
-            cantidadProducida: it.cantidadPlanificada || it.cantidadKilos,
-          }));
-          actualizado.items = itemsFinalizados;
-          actualizado.detallesOrdenProduccion = itemsFinalizados;
-        }
-        return actualizado;
-      })
-    );
-    setSnackbar({
-      open: true,
-      message: `Orden actualizada a estado "${nuevoEstado}"`,
-      severity: 'success',
-    });
+    const fecha = fechaActualProduccion();
+    setOrdenes(prev => prev.map(orden => orden.id === id ? cambiarEstadoProduccion(orden, nuevoEstado, fecha) : orden));
+    setSnackbar({ open: true, message: `Orden actualizada a estado "${nuevoEstado}"`, severity: 'success' });
   };
 
   const handleGenerarSolicitudCompra = (orden) => {
@@ -472,9 +402,18 @@ export const OrdenProduccionScreen = () => {
       return;
     }
     const maquinasSeleccionadas = MAQUINARIAS.filter((m) => formMaquinasIds.includes(m.idMaquinaria));
-    const maquinasParaOrden = maquinasSeleccionadas.length > 0 ? maquinasSeleccionadas : [MAQUINARIAS[0], MAQUINARIAS[2], MAQUINARIAS[3]];
-    const fechaHoy = new Date().toISOString().split('T')[0];
-    const ordenIdNum = editingOrdenId ? (ordenes.find((o) => o.id === editingOrdenId)?.idOrdenProduccion || 1) : ordenes.length + 1;
+    if (!maquinasSeleccionadas.length) {
+      setSnackbar({ open: true, message: 'Seleccioná las máquinas para la orden.', severity: 'warning' });
+      return;
+    }
+    const maquinasParaOrden = maquinasSeleccionadas;
+    const fechaHoy = fechaActualProduccion();
+    const existente = ordenes.find(o => o.id === editingOrdenId);
+    const ordenIdNum = existente?.idOrdenProduccion || Math.max(0, ...ordenes.map(o => o.idOrdenProduccion || 0)) + 1;
+    const anio = fechaHoy.slice(0, 4);
+    const numero = existente?.numero || `OP #${100 + ordenIdNum}`;
+    const id = existente?.id || `OP-${anio}-${String(ordenIdNum).padStart(3, '0')}`;
+    const numeroNP = existente?.notaPedidoId || `NP-${anio}-${String(ordenIdNum).padStart(3, '0')}`;
 
     const maquinariaProduccionCalculada = maquinasParaOrden.map((m) => ({
       idOrdenProduccion: ordenIdNum,
@@ -500,7 +439,14 @@ export const OrdenProduccionScreen = () => {
     }));
 
     const notaPedidoCalculada = {
-      idNotaPedidoMP: ordenIdNum,
+      idNotaPedidoMP: existente?.notaPedidoMateriaPrima?.idNotaPedidoMP || ordenIdNum,
+      numeroNP,
+      ordenNumero: numero,
+      turno: formTurno,
+      idEmpleado: empleadoObj.id,
+      empleadoNombre: nombreEmpleado(empleadoObj),
+      responsable: nombreEmpleado(empleadoObj),
+      estadoInsumos: calculo.hayFaltante ? 'Faltante' : 'Completo',
       fechaEmision: fechaHoy,
       idOrdenProduccion: ordenIdNum,
       detalles: calculo.insumos.map((ins, idx) => ({
@@ -512,94 +458,39 @@ export const OrdenProduccionScreen = () => {
       })),
     };
 
-    if (editingOrdenId) {
-      setOrdenes((prev) =>
-        prev.map((o) => {
-          if (o.id !== editingOrdenId) return o;
-          return {
-            ...o,
-            fechaEmision: o.fechaEmision || fechaHoy,
-            fechaInicio: formFechaInicio,
-            fechaFin: formFechaFin,
-            fechaProgramada: formFechaInicio,
-            items: detallesCalculados,
-            detallesOrdenProduccion: detallesCalculados,
-            notaPedidoMateriaPrima: notaPedidoCalculada,
-            productoNombre: resumenNombre,
-            cantidadKilos: totalKilos,
-            idEmpleado: empleadoObj.id,
-            empleadoNombre: nombreEmpleado(empleadoObj),
-            responsable: nombreEmpleado(empleadoObj),
-            turno: formTurno,
-            maquinariaProduccion: maquinariaProduccionCalculada,
-            maquinasIds: maquinasParaOrden.map((m) => m.idMaquinaria),
-            maquinaId: maquinasCodigos,
-            maquinaNombre: maquinasResumen,
-            estadoInsumos: calculo.hayFaltante ? 'Faltante' : 'Completo',
-            insumosFaltantes: calculo.faltantes,
-            proveedorSugerido: calculo.hayFaltante
-              ? calculo.faltantes[0]?.proveedorSugerido || 'Proveedor Local'
-              : o.proveedorSugerido,
-            observaciones: formObservaciones,
-          };
-        })
-      );
-      setOpenNewDialog(false);
-      setSnackbar({
-        open: true,
-        message: 'Orden de producción modificada exitosamente.',
-        severity: 'success',
-      });
-      return;
-    }
-
-    const nuevoNumero = `OP #${100 + ordenes.length + 1}`;
-    const nuevoId = `OP-2026-${String(ordenes.length + 1).padStart(3, '0')}`;
-    const nuevaNP = `NP-2026-${String(ordenes.length + 1).padStart(3, '0')}`;
-
-    const nuevaOrden = {
-      id: nuevoId,
-      idOrdenProduccion: ordenIdNum,
-      numero: nuevoNumero,
-      fechaEmision: fechaHoy,
-      fechaInicio: formFechaInicio,
-      fechaFin: formFechaFin,
-      fechaProgramada: formFechaInicio,
-      items: detallesCalculados,
-      detallesOrdenProduccion: detallesCalculados,
-      productoNombre: resumenNombre,
-      cantidadKilos: totalKilos,
-      idEmpleado: empleadoObj.id,
-      empleadoNombre: nombreEmpleado(empleadoObj),
-      responsable: nombreEmpleado(empleadoObj),
-      turno: formTurno,
-      maquinariaProduccion: maquinariaProduccionCalculada,
-      maquinasIds: maquinasParaOrden.map((m) => m.idMaquinaria),
-      maquinaId: maquinasCodigos,
-      maquinaNombre: maquinasResumen,
-      estado: 'Planificada',
-      estadoInsumos: calculo.hayFaltante ? 'Faltante' : 'Completo',
-      notaPedidoId: nuevaNP,
-      notaPedidoMateriaPrima: notaPedidoCalculada,
+    const orden = {
+      ...existente, id, idOrdenProduccion: ordenIdNum, numero,
+      fechaEmision: existente?.fechaEmision || fechaHoy,
+      fechaInicio: existente?.fechaInicio || null, fechaFin: existente?.fechaFin || null,
+      fechaProgramada: existente?.fechaProgramada || '',
+      items: detallesCalculados, detallesOrdenProduccion: detallesCalculados,
+      productoNombre: resumenNombre, cantidadKilos: totalKilos,
+      idEmpleado: empleadoObj.id, empleadoNombre: nombreEmpleado(empleadoObj), responsable: nombreEmpleado(empleadoObj),
+      turno: formTurno, maquinariaProduccion: maquinariaProduccionCalculada,
+      maquinasIds: maquinasParaOrden.map(m => m.idMaquinaria), maquinaId: maquinasCodigos, maquinaNombre: maquinasResumen,
+      estado: existente?.estado || 'Planificada', estadoInsumos: calculo.hayFaltante ? 'Faltante' : 'Completo',
+      notaPedidoId: numeroNP, notaPedidoMateriaPrima: notaPedidoCalculada,
       solicitudCompraGenerada: calculo.hayFaltante,
       ordenCompraLocalId: calculo.hayFaltante ? `OC-LOC-${100 + ((ordenIdNum * 43) % 900)}` : null,
-      proveedorSugerido: calculo.hayFaltante
-        ? calculo.faltantes[0]?.proveedorSugerido || 'Proveedor Local'
-        : null,
-      insumosFaltantes: calculo.faltantes,
-      observaciones: formObservaciones || 'Planificada al cierre de jornada.',
+      proveedorSugerido: calculo.hayFaltante ? calculo.faltantes[0]?.proveedorSugerido || 'Proveedor Local' : null,
+      insumosFaltantes: calculo.faltantes, observaciones: formObservaciones,
     };
+    setOrdenPorConfirmar(orden);
+    setNotaPedidoData({
+      ...notaPedidoCalculada, ...calculo, codigoNotaPedido: numeroNP,
+      numeroOrden: numero, items: detallesCalculados, insumos: calculo.insumos || [],
+    });
+    setOpenNotaPedidoDialog(true);
+  };
 
-    setOrdenes([nuevaOrden, ...ordenes]);
+  const cerrarNotaPedido = () => { setOpenNotaPedidoDialog(false); setOrdenPorConfirmar(null); };
+  const handleConfirmarEmision = () => {
+    if (!ordenPorConfirmar) return;
+    setProduccion(prev => confirmarDocumentosProduccion(prev, ordenPorConfirmar));
+    cerrarNotaPedido();
     setOpenNewDialog(false);
     setFormObservaciones('');
-    setSnackbar({
-      open: true,
-      message: calculo.hayFaltante
-        ? `Orden ${nuevoNumero} creada con ${formItems.length} productos (${totalKilos} kg). Alerta de faltante enviada a compras.`
-        : `Orden ${nuevoNumero} creada con ${formItems.length} productos (${totalKilos} kg) y materia prima completa.`,
-      severity: calculo.hayFaltante ? 'warning' : 'success',
-    });
+    setSnackbar({ open: true, message: `Orden ${ordenPorConfirmar.numero} y nota de pedido ${ordenPorConfirmar.notaPedidoId} confirmadas.`, severity: 'success' });
   };
 
   const handleOpenDetail = (orden) => {
@@ -607,6 +498,316 @@ export const OrdenProduccionScreen = () => {
     setOpenDetailDialog(true);
   };
 
+  const formNotification = (<Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          sx={{ width: '100%', borderRadius: '10px' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>);
+  const notaPedidoDialog = (<Dialog
+        open={openNotaPedidoDialog}
+        onClose={cerrarNotaPedido}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: '16px', p: 1 } }}
+      >
+        {notaPedidoData && (
+          <>
+            <DialogTitle sx={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <AssignmentIcon color="primary" />
+                <Box>
+                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                    Nota de Pedido de Materia Prima: {notaPedidoData.codigoNotaPedido || notaPedidoData.numeroNP}
+                  </Typography>
+
+                </Box>
+              </Box>
+            </DialogTitle>
+
+            <DialogContent dividers>
+              {/* Tarjetas de Identificación de Dominio */}
+              <Grid container spacing={2} sx={{ mb: 2.5 }}>
+                <Grid item xs={12} sm={4}>
+                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                      NOTA DE PEDIDO
+                    </Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'primary.main', mt: 0.3 }}>
+                      #{notaPedidoData.idNotaPedidoMP} ({notaPedidoData.codigoNotaPedido || notaPedidoData.numeroNP})
+                    </Typography>
+                  </Paper>
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                      ORDEN DE PRODUCCIÓN
+                    </Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mt: 0.3 }}>
+                      #{notaPedidoData.idOrdenProduccion} ({notaPedidoData.numeroOrden || notaPedidoData.ordenNumero})
+                    </Typography>
+                  </Paper>
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                      FECHA DE EMISIÓN
+                    </Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mt: 0.3 }}>
+                      {notaPedidoData.fechaEmision || notaPedidoData.fecha}
+                    </Typography>
+                  </Paper>
+                </Grid>
+              </Grid>
+
+              {/* Resumen de productos que originan esta nota de pedido */}
+              {notaPedidoData.items && notaPedidoData.items.length > 0 && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                    PRODUCTOS A ELABORAR INCLUIDOS EN ESTA NOTA:
+                  </Typography>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.8 }}>
+                    {notaPedidoData.items.map((it, idx) => (
+                      <Chip
+                        key={idx}
+                        label={`${it.productoNombre}: ${it.cantidadKilos || it.cantidadPlanificada} kg`}
+                        color="primary"
+                        variant="outlined"
+                        sx={{ fontWeight: 600 }}
+                      />
+                    ))}
+                    {notaPedidoData.totalKilos && (
+                      <Chip
+                        label={`Total: ${notaPedidoData.totalKilos} kg`}
+                        color="primary"
+                        sx={{ fontWeight: 700 }}
+                      />
+                    )}
+                  </Box>
+                </Box>
+              )}
+
+              {/* Alerta de faltante */}
+              {notaPedidoData.hayFaltante ? (
+                <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
+                  <AlertTitle sx={{ fontWeight: 700 }}>Faltante de Materia Prima en Almacén</AlertTitle>
+                  Se detectaron materias primas con stock insuficiente para cubrir la totalidad del lote.
+                </Alert>
+              ) : (
+                <Alert severity="success" sx={{ mb: 2, borderRadius: '10px' }}>
+                  ¡Stock disponible verificado! Todas las materias primas requeridas se encuentran en almacén
+                  para el inicio de la jornada.
+                </Alert>
+              )}
+
+              {/* Tabla consolidada de Materias Primas */}
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                Detalle de materias primas
+              </Typography>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '10px', maxHeight: 280, overflowY: 'auto' }}>
+                <Table size="small">
+                  <TableHead sx={{ bgcolor: 'action.hover' }}>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700, width: 80 }}>Id MP</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Materia Prima (Nombre)</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Tipo</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Cantidad</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Stock Actual</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(!notaPedidoData.insumos || notaPedidoData.insumos.length === 0) ? (
+                      <TableRow>
+                        <TableCell colSpan={5} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                          No hay materia prima registrada para esta nota de pedido.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      notaPedidoData.insumos.map((ins, idx) => (
+                        <TableRow key={idx} hover>
+                          <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                            #{ins.idMateriaPrima || idx + 1}
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>{ins.nombre || ins.materiaPrimaNombre}</TableCell>
+                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>{ins.tipo || 'Materia Prima'}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                            {ins.cantidadRequerida ?? ins.cantidad} {ins.unidad || 'kg'}
+                          </TableCell>
+                          <TableCell align="right" sx={{ color: ins.esFaltante ? 'error.main' : 'text.secondary', fontWeight: 600 }}>
+                            {ins.stockActual ?? 0} {ins.unidad || 'kg'}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </DialogContent>
+
+            <DialogActions sx={{ px: 3, py: 2 }}>
+              <Button onClick={cerrarNotaPedido} color="inherit" sx={{ fontWeight: 600 }}>
+                {ordenPorConfirmar ? 'Volver al formulario' : 'Cerrar'}
+              </Button>
+              {ordenPorConfirmar && <Button
+                onClick={handleConfirmarEmision}
+                variant="contained"
+                color="primary"
+                startIcon={<CheckCircleIcon />}
+                sx={{ fontWeight: 600 }}
+              >
+                Confirmar orden y nota de pedido
+              </Button>}
+            </DialogActions>
+          </>
+        )}
+      </Dialog>);
+  if (openNewDialog) return (<><FormPage open={openNewDialog} onClose={() => setOpenNewDialog(false)} title={<>
+          <PrecisionManufacturingIcon color="primary" />
+          {editingOrdenId
+            ? 'Editar Orden de Producción'
+            : 'Planificar Orden de Producción (Cierre de Jornada)'}
+        </>} actions={<>
+          <Button onClick={() => setOpenNewDialog(false)} color="inherit">
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleGuardarOrden}
+            variant="contained"
+            color="primary"
+            disabled={formItems.length === 0}
+            sx={{ fontWeight: 700 }}
+          >
+            {editingOrdenId ? 'Guardar cambios' : 'Emitir orden de producción'}
+          </Button>
+        </>}>
+<FormBlock>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+            Define los productos y cantidades a fabricar para la próxima jornada. Puedes cargar múltiples
+            productos y generar su Nota de Pedido de Materia Prima correspondiente.
+          </Typography>
+
+          {/* Cabecera de la Orden en 2 columnas cómodas */}
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
+
+
+
+
+
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <FormControl fullWidth size="small">
+                <InputLabel id="select-empleado-label">Empleado asignado</InputLabel>
+                <Select size="small"
+                  labelId="select-empleado-label"
+                  value={formIdEmpleado}
+                  label="Empleado asignado"
+                  onChange={(e) => {
+                    const idEmp = e.target.value;
+                    setFormIdEmpleado(idEmp);
+                  }}
+                >
+                  {opciones(empleados, formIdEmpleado).map((emp) => (
+                    <MenuItem key={emp.id} value={emp.id}>
+                      {emp.nombre}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}><TextField
+                fullWidth
+                size="small"
+                label="Instrucciones u Observaciones"
+                value={formObservaciones}
+                onChange={(e) => setFormObservaciones(e.target.value)}
+                placeholder="Ej. Prioridad para despacho matutino a primera hora."
+              /></Grid>
+            <Grid size={{ xs: 12 }}   >
+              <MaquinasAsignadasList maquinas={MAQUINARIAS} value={formMaquinasIds} onChange={setFormMaquinasIds} />
+            </Grid>
+
+
+          </Grid>
+
+          <Divider sx={{ mb: 2.5 }} />
+
+          {/* Sección de Productos a Elaborar (Carga Múltiple) */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <RestaurantMenuIcon fontSize="small" color="primary" />
+              Productos a Elaborar en la Orden
+            </Typography>
+
+            {/* Fila para agregar producto */}
+            <SelectorProductoProduccion recetas={recetas} value={selectedRecetaToAdd} onChange={setSelectedRecetaToAdd}
+              cantidad={cantidadKilosToAdd} onCantidadChange={setCantidadKilosToAdd} onAdd={handleAddItem} />
+
+            {/* Tabla de Productos Cargados */}
+            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '10px' }}>
+              <Table size="small">
+                <TableHead sx={{ bgcolor: 'action.hover' }}>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 700 }}>Producto a Elaborar</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }}>Categoría</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 700 }}>Cantidad (kg)</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 700, width: 80 }}>Acción</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {formItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                        No hay productos cargados en esta orden. Agrega al menos un producto arriba.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    formItems.map((item, index) => (
+                      <TableRow key={index} hover>
+                        <TableCell sx={{ fontWeight: 600 }}>{item.productoNombre}</TableCell>
+                        <TableCell sx={{ color: 'text.secondary' }}>{item.categoria}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                          {item.cantidadKilos} kg
+                        </TableCell>
+                        <TableCell align="center">
+                          <Tooltip title="Eliminar producto">
+                            <IconButton size="small" color="error" onClick={() => handleRemoveItem(index)}>
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                  {formItems.length > 0 && (
+                    <TableRow sx={{ bgcolor: 'action.hover' }}>
+                      <TableCell colSpan={2} sx={{ fontWeight: 700 }}>
+                        Total Kilos Programados ({formItems.length} {formItems.length === 1 ? 'producto' : 'productos'}):
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 800, fontSize: '0.95rem', color: 'primary.main' }}>
+                        {totalKilosForm} kg
+                      </TableCell>
+                      <TableCell />
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+
+            {/* Botón explícito para generar la Nota de Pedido de Materia Prima */}
+
+          </Box>
+        </FormBlock>
+
+</FormPage>{formNotification}{notaPedidoDialog}</>);
   return (
     <Box sx={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* ── Selector de Entidades Normalizadas: Órdenes de Producción vs Notas de Pedido de Materia Prima ── */}
@@ -834,7 +1035,7 @@ export const OrdenProduccionScreen = () => {
                 <TableCell sx={{ fontWeight: 700 }}>N° Orden (OP)</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Nota de Pedido MP</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Productos y Volumen Total</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Fecha Prog. / Turno</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Inicio / Fin</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Máquinas Asignadas</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Empleado</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Materia Prima</TableCell>
@@ -901,9 +1102,9 @@ export const OrdenProduccionScreen = () => {
                     </Typography>
                   </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    <Typography variant="body2">{row.fechaProgramada}</Typography>
+                    <Typography variant="body2">Inicio: {row.fechaInicio || 'Sin iniciar'}</Typography>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {row.turno}
+                      Fin: {row.fechaFin || 'Sin finalizar'}
                     </Typography>
                   </TableCell>
                   <TableCell sx={{ minWidth: 170 }}>
@@ -1017,9 +1218,7 @@ export const OrdenProduccionScreen = () => {
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Notas de Pedido de Materia Prima
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Entidad normalizada de requerimientos de materia prima emitida por Cuadra hacia Almacén y Compras.
-              </Typography>
+
             </Box>
             <Chip
               icon={<AssignmentIcon fontSize="small" />}
@@ -1167,503 +1366,10 @@ export const OrdenProduccionScreen = () => {
       )}
 
       {/* ── Modal: Planificar / Editar Orden de Producción ──── */}
-      <Dialog
-        open={openNewDialog}
-        onClose={() => setOpenNewDialog(false)}
-        maxWidth="md"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: '16px', p: 1 } }}
-      >
-        <DialogTitle sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <PrecisionManufacturingIcon color="primary" />
-          {editingOrdenId
-            ? 'Editar Orden de Producción'
-            : 'Planificar Orden de Producción (Cierre de Jornada)'}
-        </DialogTitle>
 
-        <DialogContent dividers>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-            Define los productos y cantidades a fabricar para la próxima jornada. Puedes cargar múltiples
-            productos y generar su Nota de Pedido de Materia Prima correspondiente.
-          </Typography>
-
-          {/* Cabecera de la Orden en 2 columnas cómodas */}
-          <Grid container spacing={2} sx={{ mb: 2.5 }}>
-            <Grid item xs={12} sm={4}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Fecha de Inicio (FechaInicio)"
-                type="date"
-                value={formFechaInicio}
-                onChange={(e) => setFormFechaInicio(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-                required
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={4}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Fecha de Fin (FechaFin)"
-                type="date"
-                value={formFechaFin}
-                onChange={(e) => setFormFechaFin(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-                required
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={4}>
-              <FormControl fullWidth size="small">
-                <InputLabel id="select-turno-label">Turno de Cuadra</InputLabel>
-                <Select
-                  labelId="select-turno-label"
-                  value={formTurno}
-                  label="Turno de Cuadra"
-                  onChange={(e) => setFormTurno(e.target.value)}
-                >
-                  <MenuItem value="Mañana (06:00 - 14:00)">Mañana (06:00 - 14:00)</MenuItem>
-                  <MenuItem value="Tarde (14:00 - 22:00)">Tarde (14:00 - 22:00)</MenuItem>
-                  <MenuItem value="Especial Feriado (08:00 - 13:00)">Especial Feriado (08:00 - 13:00)</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth size="small">
-                <InputLabel id="select-empleado-label">Empleado Asignado (IdEmpleado)</InputLabel>
-                <Select
-                  labelId="select-empleado-label"
-                  value={formIdEmpleado}
-                  label="Empleado Asignado (IdEmpleado)"
-                  onChange={(e) => {
-                    const idEmp = e.target.value;
-                    setFormIdEmpleado(idEmp);
-                    const emp = empleados.find(em => em.id === idEmp);
-                    if (emp) setFormResponsable(`${emp.nombre} (${emp.cargo})`);
-                  }}
-                >
-                  {opciones(empleados, formIdEmpleado).map((emp) => (
-                    <MenuItem key={emp.id} value={emp.id}>
-                      {emp.nombre} — {emp.cargo}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <Autocomplete
-                multiple
-                size="small"
-                options={MAQUINARIAS}
-                getOptionLabel={(option) => `${option.codigo} - ${option.descripcion} (${option.tipo})`}
-                value={MAQUINARIAS.filter((m) => formMaquinasIds.includes(m.idMaquinaria))}
-                onChange={(_, newValues) => {
-                  setFormMaquinasIds(newValues.map((v) => v.idMaquinaria));
-                }}
-                isOptionEqualToValue={(option, val) => option.idMaquinaria === val.idMaquinaria}
-                renderTags={(tagValue, getTagProps) =>
-                  tagValue.map((option, index) => {
-                    const tagProps = getTagProps({ index });
-                    return (
-                      <Chip
-                        {...tagProps}
-                        key={option.idMaquinaria}
-                        label={option.codigo}
-                        size="small"
-                        color="primary"
-                        variant="outlined"
-                        sx={{ fontWeight: 600, fontSize: '0.75rem' }}
-                      />
-                    );
-                  })
-                }
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Máquinas Asignadas a la Orden (MaquinariaProduccion)"
-                    placeholder="Elegir máquinas de la línea..."
-                    helperText="Asociación a nivel orden de producción (UML MaquinariaProduccion N:M)"
-                  />
-                )}
-              />
-            </Grid>
-
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Instrucciones u Observaciones"
-                value={formObservaciones}
-                onChange={(e) => setFormObservaciones(e.target.value)}
-                placeholder="Ej. Prioridad para despacho matutino a primera hora."
-              />
-            </Grid>
-          </Grid>
-
-          <Divider sx={{ mb: 2.5 }} />
-
-          {/* Sección de Productos a Elaborar (Carga Múltiple) */}
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-              <RestaurantMenuIcon fontSize="small" color="primary" />
-              Productos a Elaborar en la Orden
-            </Typography>
-
-            {/* Fila para agregar producto */}
-            <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: '10px', bgcolor: 'action.hover' }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: { xs: 'column', sm: 'row' },
-                  alignItems: 'center',
-                  gap: 1.5,
-                  width: '100%',
-                }}
-              >
-                {/* Selector de Producto con máximo ancho disponible */}
-                <Box sx={{ flex: 1, minWidth: 0, width: { xs: '100%', sm: 'auto' } }}>
-                  <Autocomplete
-                    fullWidth
-                    size="small"
-                    options={recetas}
-                    getOptionLabel={(option) =>
-                      typeof option === 'string'
-                        ? option
-                        : `${option.nombreProducto} (${option.categoria})`
-                    }
-                    value={selectedRecetaToAdd}
-                    onChange={(_, newValue) => setSelectedRecetaToAdd(newValue)}
-                    isOptionEqualToValue={(option, val) => option.id === val.id}
-                    slotProps={{
-                      popper: {
-                        sx: {
-                          minWidth: 360,
-                          zIndex: 1400,
-                          '& .MuiAutocomplete-paper': {
-                            minWidth: 360,
-                          },
-                          '& .MuiAutocomplete-option': {
-                            fontSize: '0.85rem',
-                            py: 0.8,
-                          },
-                        },
-                      },
-                    }}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="Producto a Elaborar"
-                        placeholder="Escribí para buscar producto o receta..."
-                      />
-                    )}
-                    noOptionsText="No se encontraron recetas"
-                  />
-                </Box>
-
-                {/* Controles de Cantidad y Botón Agregar a la derecha */}
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
-                    width: { xs: '100%', sm: 'auto' },
-                    flexShrink: 0,
-                  }}
-                >
-                  <TextField
-                    size="small"
-                    label="Cantidad"
-                    type="number"
-                    value={cantidadKilosToAdd}
-                    onChange={(e) => setCantidadKilosToAdd(Math.max(1, e.target.value))}
-                    InputProps={{
-                      endAdornment: <InputAdornment position="end">kg</InputAdornment>,
-                    }}
-                    sx={{ width: { xs: '50%', sm: 130 } }}
-                  />
-
-                  <Button
-                    variant="contained"
-                    color="primary"
-                    startIcon={<AddIcon />}
-                    onClick={handleAddItem}
-                    disabled={!selectedRecetaToAdd || !cantidadKilosToAdd || Number(cantidadKilosToAdd) <= 0}
-                    sx={{
-                      height: 40,
-                      fontWeight: 700,
-                      whiteSpace: 'nowrap',
-                      px: 2.5,
-                      width: { xs: '50%', sm: 'auto' },
-                    }}
-                  >
-                    Agregar
-                  </Button>
-                </Box>
-              </Box>
-            </Paper>
-
-            {/* Tabla de Productos Cargados */}
-            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '10px' }}>
-              <Table size="small">
-                <TableHead sx={{ bgcolor: 'action.hover' }}>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 700 }}>Producto a Elaborar</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Categoría</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>Cantidad (kg)</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 700, width: 80 }}>Acción</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {formItems.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={4} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                        No hay productos cargados en esta orden. Agrega al menos un producto arriba.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    formItems.map((item, index) => (
-                      <TableRow key={index} hover>
-                        <TableCell sx={{ fontWeight: 600 }}>{item.productoNombre}</TableCell>
-                        <TableCell sx={{ color: 'text.secondary' }}>{item.categoria}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                          {item.cantidadKilos} kg
-                        </TableCell>
-                        <TableCell align="center">
-                          <Tooltip title="Eliminar producto">
-                            <IconButton size="small" color="error" onClick={() => handleRemoveItem(index)}>
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                  {formItems.length > 0 && (
-                    <TableRow sx={{ bgcolor: 'action.hover' }}>
-                      <TableCell colSpan={2} sx={{ fontWeight: 700 }}>
-                        Total Kilos Programados ({formItems.length} {formItems.length === 1 ? 'producto' : 'productos'}):
-                      </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 800, fontSize: '0.95rem', color: 'primary.main' }}>
-                        {totalKilosForm} kg
-                      </TableCell>
-                      <TableCell />
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-
-            {/* Botón explícito para generar la Nota de Pedido de Materia Prima */}
-            <Box sx={{ mt: 2.5, display: 'flex', justifyContent: 'center' }}>
-              <Button
-                variant="outlined"
-                color="secondary"
-                size="large"
-                startIcon={<AssignmentIcon />}
-                disabled={formItems.length === 0}
-                onClick={handleGenerarNotaPedidoEnFormulario}
-                sx={{
-                  fontWeight: 700,
-                  px: 3,
-                  py: 1,
-                  borderRadius: '10px',
-                  borderWidth: 2,
-                  '&:hover': { borderWidth: 2 },
-                }}
-              >
-                Generar Nota de Pedido de Materia Prima
-              </Button>
-            </Box>
-          </Box>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={() => setOpenNewDialog(false)} color="inherit">
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleGuardarOrden}
-            variant="contained"
-            color="primary"
-            disabled={formItems.length === 0}
-            sx={{ fontWeight: 700 }}
-          >
-            {editingOrdenId ? 'Guardar Cambios' : 'Confirmar y Emitir OP'}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* ── Modal: Nota de Pedido de Materia Prima (NotaPedidoMateriaPrima) ── */}
-      <Dialog
-        open={openNotaPedidoDialog}
-        onClose={() => setOpenNotaPedidoDialog(false)}
-        maxWidth="md"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: '16px', p: 1 } }}
-      >
-        {notaPedidoData && (
-          <>
-            <DialogTitle sx={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <AssignmentIcon color="primary" />
-                <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    Nota de Pedido de Materia Prima: {notaPedidoData.codigoNotaPedido || notaPedidoData.numeroNP}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    Entidad de Dominio: <strong>NotaPedidoMateriaPrima</strong> (IdNotaPedidoMP: #{notaPedidoData.idNotaPedidoMP}) • {notaPedidoData.turno}
-                  </Typography>
-                </Box>
-              </Box>
-            </DialogTitle>
-
-            <DialogContent dividers>
-              {/* Tarjetas de Identificación de Dominio */}
-              <Grid container spacing={2} sx={{ mb: 2.5 }}>
-                <Grid item xs={12} sm={4}>
-                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                      ID NOTA PEDIDO (IdNotaPedidoMP)
-                    </Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'primary.main', mt: 0.3 }}>
-                      #{notaPedidoData.idNotaPedidoMP} ({notaPedidoData.codigoNotaPedido || notaPedidoData.numeroNP})
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                      ORDEN DE PRODUCCIÓN (IdOrdenProduccion)
-                    </Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mt: 0.3 }}>
-                      #{notaPedidoData.idOrdenProduccion} ({notaPedidoData.numeroOrden || notaPedidoData.ordenNumero})
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px' }}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                      FECHA DE EMISIÓN (FechaEmision)
-                    </Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, mt: 0.3 }}>
-                      {notaPedidoData.fechaEmision || notaPedidoData.fecha}
-                    </Typography>
-                  </Paper>
-                </Grid>
-              </Grid>
-
-              {/* Resumen de productos que originan esta nota de pedido */}
-              {notaPedidoData.items && notaPedidoData.items.length > 0 && (
-                <Box sx={{ mb: 2 }}>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
-                    PRODUCTOS A ELABORAR INCLUIDOS EN ESTA NOTA:
-                  </Typography>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.8 }}>
-                    {notaPedidoData.items.map((it, idx) => (
-                      <Chip
-                        key={idx}
-                        label={`${it.productoNombre}: ${it.cantidadKilos || it.cantidadPlanificada} kg`}
-                        color="primary"
-                        variant="outlined"
-                        sx={{ fontWeight: 600 }}
-                      />
-                    ))}
-                    {notaPedidoData.totalKilos && (
-                      <Chip
-                        label={`Total: ${notaPedidoData.totalKilos} kg`}
-                        color="primary"
-                        sx={{ fontWeight: 700 }}
-                      />
-                    )}
-                  </Box>
-                </Box>
-              )}
-
-              {/* Alerta de faltante */}
-              {notaPedidoData.hayFaltante ? (
-                <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
-                  <AlertTitle sx={{ fontWeight: 700 }}>Faltante de Materia Prima en Almacén</AlertTitle>
-                  Se detectaron materias primas con stock insuficiente para cubrir la totalidad del lote.
-                </Alert>
-              ) : (
-                <Alert severity="success" sx={{ mb: 2, borderRadius: '10px' }}>
-                  ¡Stock disponible verificado! Todas las materias primas requeridas se encuentran en almacén
-                  para el inicio de la jornada.
-                </Alert>
-              )}
-
-              {/* Tabla consolidada de Materias Primas */}
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                Detalles del Pedido de Materia Prima (DetalleNotaPedidoMateriaPrima)
-              </Typography>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '10px', maxHeight: 280, overflowY: 'auto' }}>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: 'action.hover' }}>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700, width: 80 }}>Id MP</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Materia Prima (Nombre)</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Tipo</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Cantidad</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Stock Actual</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(!notaPedidoData.insumos || notaPedidoData.insumos.length === 0) ? (
-                      <TableRow>
-                        <TableCell colSpan={5} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                          No hay materia prima registrada para esta nota de pedido.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      notaPedidoData.insumos.map((ins, idx) => (
-                        <TableRow key={idx} hover>
-                          <TableCell sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                            #{ins.idMateriaPrima || idx + 1}
-                          </TableCell>
-                          <TableCell sx={{ fontWeight: 600 }}>{ins.nombre || ins.materiaPrimaNombre}</TableCell>
-                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>{ins.tipo || 'Materia Prima'}</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                            {ins.cantidadRequerida ?? ins.cantidad} {ins.unidad || 'kg'}
-                          </TableCell>
-                          <TableCell align="right" sx={{ color: ins.esFaltante ? 'error.main' : 'text.secondary', fontWeight: 600 }}>
-                            {ins.stockActual ?? 0} {ins.unidad || 'kg'}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </DialogContent>
-
-            <DialogActions sx={{ px: 3, py: 2 }}>
-              <Button onClick={() => setOpenNotaPedidoDialog(false)} color="inherit" sx={{ fontWeight: 600 }}>
-                Cerrar
-              </Button>
-              <Button
-                onClick={() => {
-                  setOpenNotaPedidoDialog(false);
-                  setSnackbar({
-                    open: true,
-                    message: `Nota de pedido ${notaPedidoData.codigoNotaPedido || notaPedidoData.numeroNP} verificada y vinculada a la orden.`,
-                    severity: 'success',
-                  });
-                }}
-                variant="contained"
-                color="primary"
-                startIcon={<CheckCircleIcon />}
-                sx={{ fontWeight: 600 }}
-              >
-                Aceptar y Confirmar Materia Prima
-              </Button>
-            </DialogActions>
-          </>
-        )}
-      </Dialog>
+      {notaPedidoDialog}
 
       {/* ── Modal: Detalle de Orden de Producción ─────────── */}
       <Dialog
@@ -1722,7 +1428,7 @@ export const OrdenProduccionScreen = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
                       <CalendarMonthIcon fontSize="small" color="action" />
                       <Typography variant="body2">
-                        Inicio: <strong>{selectedOrden.fechaInicio || selectedOrden.fechaProgramada}</strong> | Fin: <strong>{selectedOrden.fechaFin || selectedOrden.fechaProgramada}</strong> (Emisión: {selectedOrden.fechaEmision})
+                        Inicio: <strong>{selectedOrden.fechaInicio || 'Sin iniciar'}</strong> | Fin: <strong>{selectedOrden.fechaFin || 'Sin finalizar'}</strong> (Emisión: {selectedOrden.fechaEmision})
                       </Typography>
                     </Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
@@ -1732,7 +1438,7 @@ export const OrdenProduccionScreen = () => {
                     <Box sx={{ mt: 1, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
                       <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.8, mb: 0.8 }}>
                         <PrecisionManufacturingIcon fontSize="small" color="primary" />
-                        MÁQUINAS ASIGNADAS A LA ORDEN (MaquinariaProduccion N:M):
+                        MÁQUINAS ASIGNADAS:
                       </Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
                         {selectedOrden.maquinariaProduccion && selectedOrden.maquinariaProduccion.length > 0 ? (
@@ -1757,7 +1463,7 @@ export const OrdenProduccionScreen = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mt: 1 }}>
                       <PersonIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                       <Typography variant="body2">
-                        Empleado Asignado (IdEmpleado #{selectedOrden.idEmpleado || 1}): <strong>{selectedOrden.empleadoNombre || selectedOrden.responsable}</strong>
+                        Empleado asignado: <strong>{selectedOrden.empleadoNombre || selectedOrden.responsable}</strong>
                       </Typography>
                     </Box>
                   </Paper>
@@ -1929,20 +1635,7 @@ export const OrdenProduccionScreen = () => {
 
 
       {/* ── Snackbar Notificaciones ────────────────────────── */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%', borderRadius: '10px' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      {formNotification}
     </Box>
   );
 };

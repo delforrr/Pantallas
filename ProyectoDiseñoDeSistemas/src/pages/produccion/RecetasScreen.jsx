@@ -1,5 +1,6 @@
+import FormPage from '../../components/shared/FormPage';
 import { useState, useMemo } from 'react';
-import { FormDialog, FormSection, RecordIcon } from '../../components/shared/ModuleUI';
+import { FormSection, RecordIcon } from "../../components/shared/ModuleUI";
 import {
   Box,
   Typography,
@@ -55,9 +56,9 @@ export const RecetasScreen = () => {
   const [formState, setFormState] = useState({
     nombreProducto: '',
     codigoProducto: '',
-    categoria: 'Pastas Rellenas',
-    rendimientoBase: 10,
-    tiempoElaboracionMin: 60,
+    categoria: '',
+    rendimientoBase: '',
+    tiempoElaboracionMin: '',
     pasos: '',
     ingredientes: [],
   });
@@ -96,11 +97,11 @@ export const RecetasScreen = () => {
     setFormState({
       nombreProducto: '',
       codigoProducto: '',
-      categoria: 'Pastas Rellenas',
-      rendimientoBase: 10,
-      tiempoElaboracionMin: 60,
+      categoria: '',
+      rendimientoBase: '',
+      tiempoElaboracionMin: '',
       pasos:
-        '1. Pesar y tamizar los ingredientes secos en tolva de carga.\n2. Incorporar líquidos/huevos y amasar durante 12-15 minutos.\n3. Laminar la masa en sobadora hasta el espesor uniforme deseado.\n4. Conformar el producto en la línea de producción correspondiente.\n5. Control de calidad y envasado en cajas térmicas de 1 kg.',
+        '',
       ingredientes: [],
     });
     setModalOpen(true);
@@ -133,6 +134,10 @@ export const RecetasScreen = () => {
 
   // Guardar receta (Crear o Actualizar)
   const handleSave = () => {
+    if (!formState.categoria || !Number.isFinite(Number(formState.rendimientoBase)) || Number(formState.rendimientoBase) <= 0) {
+      setSnackbar({ open: true, message: 'Seleccioná la clasificación e ingresá un rendimiento mayor a cero.', severity: 'warning' });
+      return;
+    }
     if (!formState.nombreProducto.trim()) {
       setSnackbar({ open: true, message: 'Ingresa el nombre del producto', severity: 'warning' });
       return;
@@ -181,6 +186,144 @@ export const RecetasScreen = () => {
     setSnackbar({ open: true, message: 'Receta eliminada del catálogo', severity: 'info' });
   };
 
+  const formNotification = (<Snackbar
+        open={snackbar.open}
+        autoHideDuration={3500}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          sx={{ width: '100%', borderRadius: '10px' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>);
+  if (modalOpen) return (<><FormPage
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingReceta ? `Editar ${editingReceta.nombreProducto}` : 'Nueva receta'}
+        maxWidth="md"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSave();
+        }}
+        action={editingReceta ? 'Guardar cambios' : 'Crear receta'}
+      >
+        <FormSection number={1} title="Producto y rendimiento">
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 5 }}   >
+              <TextField
+                fullWidth
+                select
+                size="small"
+                label="Clasificación de receta"
+                value={formState.categoria}
+                onChange={(event) => setFormState(prev => ({
+                  ...prev,
+                  categoria: event.target.value,
+                  nombreProducto: '',
+                  codigoProducto: '',
+                }))}
+              >
+                {TIPOS_CON_PRODUCTOS.map(tipo => (
+                  <MenuItem key={tipo.idTipoDeProducto} value={tipo.tipoProducto}>
+                    {tipo.tipoProducto}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 5 }}   >
+              <TextField
+                fullWidth
+                select
+                size="small"
+                label="Producto"
+                value={formState.codigoProducto}
+                required
+                autoFocus
+                onChange={(event) => {
+                  const producto = PRODUCTOS_FABRICABLES.find(item => item.codigo === event.target.value);
+                  setFormState(prev => ({
+                    ...prev,
+                    nombreProducto: producto?.nombre || '',
+                    codigoProducto: producto?.codigo || '',
+                  }));
+                }}
+              >
+                {PRODUCTOS_FABRICABLES
+                  .filter(producto => producto.categoria === formState.categoria)
+                  .map(producto => (
+                    <MenuItem key={producto.codigo} value={producto.codigo}>
+                      {producto.nombre}
+                    </MenuItem>
+                  ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 6, sm: 2 }}   >
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Rendimiento (kg)"
+                value={formState.rendimientoBase}
+                onChange={(e) => setFormState({ ...formState, rendimientoBase: Number(e.target.value) })}
+              />
+            </Grid>
+            {editingReceta && (
+              <Grid size={{ xs: 6, sm: 2 }}   >
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Tiempo (min)"
+                  value={formState.tiempoElaboracionMin}
+                  onChange={(e) => setFormState({ ...formState, tiempoElaboracionMin: Number(e.target.value) })}
+                />
+              </Grid>
+            )}
+          </Grid>
+        </FormSection>
+        <FormSection number={2} title="Ingredientes y elaboración">
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 7 }}   >
+              {formState.ingredientes.length === 0 ? (
+                <Alert severity="info" sx={{ py: 0 }}>Aún no hay materias primas asociadas.</Alert>
+              ) : (
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.5 }}>
+                  {formState.ingredientes.map((ing) => (
+                    <Paper key={ing.materiaPrimaId} variant="outlined" sx={{ px: 0.75, py: 0.35, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, minWidth: 0 }}>
+                      <Typography variant="caption" noWrap title={ing.nombre} sx={{ minWidth: 0, fontWeight: 600 }}>
+                        {ing.nombre}
+                      </Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{ing.cantidad} {ing.unidad}</Typography>
+                        <IconButton size="small" aria-label={`Quitar ${ing.nombre}`} onClick={() => handleRemoveIngrediente(ing.materiaPrimaId)}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    </Paper>
+                  ))}
+                </Box>
+              )}
+            </Grid>
+            <Grid size={{ xs: 12, md: 5 }}   >
+              <TextField
+                fullWidth
+                size="small"
+                multiline
+                minRows={5}
+                maxRows={5}
+                label="Pasos de elaboración"
+                placeholder="Describí el procedimiento de elaboración"
+                value={formState.pasos}
+                onChange={(e) => setFormState((prev) => ({ ...prev, pasos: e.target.value }))}
+              />
+            </Grid>
+          </Grid>
+        </FormSection>
+      </FormPage>{formNotification}</>);
   return (
     <Box sx={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* Barra de Búsqueda, Filtros con Chips y Acción Principal */}
@@ -519,130 +662,7 @@ export const RecetasScreen = () => {
         </DialogActions>
       </Dialog>
 
-      <FormDialog
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingReceta ? `Editar ${editingReceta.nombreProducto}` : 'Nueva receta'}
-        maxWidth="md"
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleSave();
-        }}
-        action={editingReceta ? 'Guardar cambios' : 'Crear receta'}
-      >
-        <FormSection number={1} title="Producto y rendimiento">
-          <Grid container spacing={2}>
-            <Grid item xs={12} sm={5}>
-              <TextField
-                fullWidth
-                select
-                size="small"
-                label="Clasificación de receta"
-                value={formState.categoria}
-                onChange={(event) => setFormState(prev => ({
-                  ...prev,
-                  categoria: event.target.value,
-                  nombreProducto: '',
-                  codigoProducto: '',
-                }))}
-              >
-                {TIPOS_CON_PRODUCTOS.map(tipo => (
-                  <MenuItem key={tipo.idTipoDeProducto} value={tipo.tipoProducto}>
-                    {tipo.tipoProducto}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={12} sm={5}>
-              <TextField
-                fullWidth
-                select
-                size="small"
-                label="Producto"
-                value={formState.codigoProducto}
-                required
-                autoFocus
-                onChange={(event) => {
-                  const producto = PRODUCTOS_FABRICABLES.find(item => item.codigo === event.target.value);
-                  setFormState(prev => ({
-                    ...prev,
-                    nombreProducto: producto?.nombre || '',
-                    codigoProducto: producto?.codigo || '',
-                  }));
-                }}
-              >
-                {PRODUCTOS_FABRICABLES
-                  .filter(producto => producto.categoria === formState.categoria)
-                  .map(producto => (
-                    <MenuItem key={producto.codigo} value={producto.codigo}>
-                      {producto.nombre}
-                    </MenuItem>
-                  ))}
-              </TextField>
-            </Grid>
-            <Grid item xs={6} sm={2}>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Rendimiento (kg)"
-                value={formState.rendimientoBase}
-                onChange={(e) => setFormState({ ...formState, rendimientoBase: Number(e.target.value) })}
-              />
-            </Grid>
-            {editingReceta && (
-              <Grid item xs={6} sm={2}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  type="number"
-                  label="Tiempo (min)"
-                  value={formState.tiempoElaboracionMin}
-                  onChange={(e) => setFormState({ ...formState, tiempoElaboracionMin: Number(e.target.value) })}
-                />
-              </Grid>
-            )}
-          </Grid>
-        </FormSection>
-        <FormSection number={2} title="Ingredientes y elaboración">
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={7}>
-              {formState.ingredientes.length === 0 ? (
-                <Alert severity="info" sx={{ py: 0 }}>Aún no hay materias primas asociadas.</Alert>
-              ) : (
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.5 }}>
-                  {formState.ingredientes.map((ing) => (
-                    <Paper key={ing.materiaPrimaId} variant="outlined" sx={{ px: 0.75, py: 0.35, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, minWidth: 0 }}>
-                      <Typography variant="caption" noWrap title={ing.nombre} sx={{ minWidth: 0, fontWeight: 600 }}>
-                        {ing.nombre}
-                      </Typography>
-                      <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{ing.cantidad} {ing.unidad}</Typography>
-                        <IconButton size="small" aria-label={`Quitar ${ing.nombre}`} onClick={() => handleRemoveIngrediente(ing.materiaPrimaId)}>
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Box>
-                    </Paper>
-                  ))}
-                </Box>
-              )}
-            </Grid>
-            <Grid item xs={12} md={5}>
-              <TextField
-                fullWidth
-                size="small"
-                multiline
-                minRows={5}
-                maxRows={5}
-                label="Pasos de elaboración"
-                placeholder="Describí el procedimiento de elaboración"
-                value={formState.pasos}
-                onChange={(e) => setFormState((prev) => ({ ...prev, pasos: e.target.value }))}
-              />
-            </Grid>
-          </Grid>
-        </FormSection>
-      </FormDialog>
+
 
       {/* Diálogo de Confirmación de Borrado */}
       <Dialog
@@ -675,20 +695,7 @@ export const RecetasScreen = () => {
       </Dialog>
 
       {/* Snackbar de retroalimentación */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3500}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%', borderRadius: '10px' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      {formNotification}
     </Box>
   );
 };

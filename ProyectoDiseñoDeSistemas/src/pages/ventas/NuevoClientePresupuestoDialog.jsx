@@ -6,7 +6,7 @@ import { opciones } from '../administracion/catalogos';
 
 export default function NuevoClientePresupuestoDialog({ clientes, onClose, onCreate }) {
   const { catalogos: { iva } } = useApp();
-  const [datos, setDatos] = useState({ razonSocial: '', cuit: '', responsable: '', telefono: '', email: '', tipoIva: opciones(iva)[0]?.id ?? '' });
+  const [datos, setDatos] = useState({ razonSocial: '', cuit: '', responsable: '', telefono: '', email: '', tipoIva: '' });
   const [error, setError] = useState('');
   const cambiar = event => { setDatos({ ...datos, [event.target.name]: event.target.value }); setError(''); };
 

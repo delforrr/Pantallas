@@ -1,3 +1,4 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import PedidoFormScreen from './PedidoFormScreen';
 import { emisionActual, validarProductos } from './documentoHelpers';
 import { nombreCatalogo } from '../administracion/catalogos';
@@ -15,7 +16,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import PriceCheckIcon from '@mui/icons-material/PriceCheck';
 import ChangeCircleIcon from '@mui/icons-material/ChangeCircle';
-import VolunteerActivismIcon from '@mui/icons-material/VolunteerActivism';
 
 import { INITIAL_PRESUPUESTOS, MEDIOS_DE_PAGO } from './mockData';
 import { obtenerClientes, guardarClientes } from './clientesStore';
@@ -68,26 +68,26 @@ export const PedidosScreen = () => {
   const [isEditing, setIsEditing] = useState(false);
 
   // Registrar Pago Form
-  const [montoPago, setMontoPago] = useState(0);
-  const [idMedioDePagoCliente, setIdMedioDePagoCliente] = useState(1);
+  const [montoPago, setMontoPago] = useState('');
+  const [idMedioDePagoCliente, setIdMedioDePagoCliente] = useState('');
 
   // Form State Inicial Pedido
   const initialFormState = {
     nroPedido: '',
     idPresupuestoCliente: '',
-    idCliente: 1,
-    tipoPedido: 'Minorista',
+    idCliente: '',
+    tipoPedido: '',
     diaEntregaHabitual: '',
     domicilioEntrega: 'Retiro en Local Comercial',
     conEnvio: false,
     telefonoPedido: '',
     fechaEmision: '2026-09-24',
-    fechaEntregaEstimada: '2026-09-25',
-    horaEntregaEstimada: '12:00',
+    fechaEntregaEstimada: '',
+    horaEntregaEstimada: '',
     idEmpleado: vendedorInicial?.id ?? '',
     vendedor: vendedorInicial?.nombre ?? '',
-    idMedioDePagoCliente: 1,
-    medioPago: 'Efectivo',
+    idMedioDePagoCliente: '',
+    medioPago: '',
     estadoPedido: 'Pendiente',
     señaExigida: 0,
     señaPagada: 0,
@@ -95,9 +95,7 @@ export const PedidosScreen = () => {
     esDonacion: false,
     descuentoAplicado: 0,
     observaciones: '',
-    items: [
-      { idDetallePedidoCliente: 1, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 2, precioUnitario: 4500, subtotal: 9000 },
-    ],
+    items: [],
     ...(regreso.borrador || {}),
     ...(regreso.cliente ? {
       idCliente: regreso.cliente.idCliente,
@@ -207,8 +205,8 @@ export const PedidosScreen = () => {
         tipoPedido: 'Minorista',
         esCanje: true,
         descuentoAplicado: 100,
-        observaciones: 'Canje sin costo por reposición de producto en mal estado (Regla TP: Orden $0).',
-        items: [{ idDetallePedidoCliente: 1, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 1, precioUnitario: 0, subtotal: 0 }],
+        observaciones: '',
+        items: [],
       });
     } else if (tipoEspecial === 'DONACION') {
       setFormData({
@@ -217,13 +215,13 @@ export const PedidosScreen = () => {
         tipoPedido: 'Donación',
         esDonacion: true,
         descuentoAplicado: 100,
-        observaciones: 'Donación documentada de alimentos a institución de caridad.',
-        items: [{ idDetallePedidoCliente: 1, idProductoCompuesto: 104, productoNombre: 'Ñoquis de Papa Artesanales (Kg)', cantidad: 5, precioUnitario: 0, subtotal: 0 }],
+        observaciones: '',
+        items: [],
       });
     } else {
       setFormData({ ...initialFormState, nroPedido: generatedNro });
     }
-    setFormData(prev => ({ ...prev, ...emisionActual(), idCliente: '', telefonoPedido: '', items: [], fechaEntregaEstimada: emisionActual().fechaEmision }));
+    setFormData(prev => ({ ...prev, ...emisionActual(), idCliente: '', telefonoPedido: '', items: [], fechaEntregaEstimada: '' }));
     setFormError('');
     setOpenForm(true);
   };
@@ -254,7 +252,8 @@ export const PedidosScreen = () => {
 
   const handleOpenRegistrarPagoModal = (item) => {
     setSelectedPedido(item);
-    setMontoPago(item.total - item.señaPagada);
+    setMontoPago('');
+    setIdMedioDePagoCliente('');
     setOpenRegistrarPago(true);
   };
 
@@ -280,7 +279,7 @@ export const PedidosScreen = () => {
   const handleSave = () => {
     const clienteObj = clientesList.find((c) => c.idCliente === formData.idCliente);
     const minimo = ['Mayorista', 'Semanal'].includes(formData.tipoPedido) ? 10 : 1;
-    if (!clienteObj || !validarProductos(formData.items, minimo) || !formData.idEmpleado) {
+    if (!clienteObj || !formData.tipoPedido || !formData.idMedioDePagoCliente || !validarProductos(formData.items, minimo) || !formData.idEmpleado) {
       setFormError(`Seleccioná un cliente y productos con cantidad mínima de ${minimo}.`);
       return;
     }
@@ -314,6 +313,7 @@ export const PedidosScreen = () => {
   };
 
   const handleRegistrarPagoConfirm = () => {
+    if (!idMedioDePagoCliente || !Number.isFinite(Number(montoPago)) || Number(montoPago) <= 0) return;
     actualizarPedidos((prev) =>
       prev.map((p) => {
         if (p.idComprobantePedidoCliente === selectedPedido.idComprobantePedidoCliente) {
@@ -352,6 +352,29 @@ export const PedidosScreen = () => {
   if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError} isEditing={isEditing} subtotal={subtotalForm} total={totalForm} onSelectPresupuesto={handleSelectPresupuesto} />;
 
+  if (openRegistrarPago) return (<FormPage open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} title={<>Registrar Pago / Seña</>} actions={<>
+          <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
+          <Button variant="contained" color="success" onClick={handleRegistrarPagoConfirm}>Confirmar Pago</Button>
+        </>}>
+<FormBlock>
+          {selectedPedido && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Typography variant="body2">
+                Pedido: <strong>{selectedPedido.nroPedido}</strong>
+              </Typography>
+              <TextField label="Monto a Cobrar ($)" type="number" fullWidth size="small" value={montoPago} onChange={(e) => setMontoPago(e.target.value)} />
+              <FormControl fullWidth size="small">
+                <InputLabel>Medio de Pago</InputLabel>
+                <Select size="small" value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
+                  {MEDIOS_DE_PAGO.map((m) => (
+                    <MenuItem key={m.idMedioDePagoCliente} value={m.idMedioDePagoCliente}>{m.descripcion}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          )}
+        </FormBlock>
+</FormPage>);
   return (
     <Box sx={{ p: { xs: 1.5, md: 3 } }}>
       {/* Header */}
@@ -368,9 +391,6 @@ export const PedidosScreen = () => {
         <Box sx={{ display: 'flex', gap: 1 }}>
           <Button variant="outlined" color="warning" startIcon={<ChangeCircleIcon />} onClick={() => handleOpenNewForm('CANJE')}>
             Registrar Canje ($0)
-          </Button>
-          <Button variant="outlined" color="secondary" startIcon={<VolunteerActivismIcon />} onClick={() => handleOpenNewForm('DONACION')}>
-            Donación ($0)
           </Button>
           <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={() => handleOpenNewForm('REGULAR')}>
             Nuevo Pedido
@@ -489,31 +509,7 @@ export const PedidosScreen = () => {
       </TableContainer>
 
       {/* Modal Registrar Pago / Seña */}
-      <Dialog open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Registrar Pago / Seña</DialogTitle>
-        <DialogContent dividers>
-          {selectedPedido && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Typography variant="body2">
-                Pedido: <strong>{selectedPedido.nroPedido}</strong>
-              </Typography>
-              <TextField label="Monto a Cobrar ($)" type="number" fullWidth size="small" value={montoPago} onChange={(e) => setMontoPago(e.target.value)} />
-              <FormControl fullWidth size="small">
-                <InputLabel>Medio de Pago</InputLabel>
-                <Select value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
-                  {MEDIOS_DE_PAGO.map((m) => (
-                    <MenuItem key={m.idMedioDePagoCliente} value={m.idMedioDePagoCliente}>{m.descripcion}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
-          <Button variant="contained" color="success" onClick={handleRegistrarPagoConfirm}>Confirmar Pago</Button>
-        </DialogActions>
-      </Dialog>
+
 
       {/* Modal Vista Previa Documento Pedido */}
       <Dialog open={openDetail} onClose={() => setOpenDetail(false)} maxWidth="md" fullWidth>

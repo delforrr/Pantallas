@@ -238,9 +238,7 @@ export const OrdenProduccionCard = ({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
             <CalendarMonthIcon fontSize="inherit" sx={{ fontSize: 16, flexShrink: 0 }} />
             <Typography variant="caption" noWrap>
-              {orden.fechaInicio && orden.fechaFin && orden.fechaInicio !== orden.fechaFin
-                ? `Inicio: ${orden.fechaInicio} • Fin: ${orden.fechaFin}`
-                : `Fecha: ${orden.fechaInicio || orden.fechaProgramada}`}
+              {`Inicio: ${orden.fechaInicio || 'Sin iniciar'} • Fin: ${orden.fechaFin || 'Sin finalizar'}`}
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>

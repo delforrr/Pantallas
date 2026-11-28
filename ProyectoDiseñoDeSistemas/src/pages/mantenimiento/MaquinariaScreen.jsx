@@ -1,3 +1,4 @@
+import FormPage from '../../components/shared/FormPage';
 import { useApp } from '../../context/AppContext';
 import { opciones } from '../administracion/catalogos';
 import AddIcon from '@mui/icons-material/Add';
@@ -60,6 +61,35 @@ export default function MaquinariaScreen() {
     }]);
     setForm(null);
   };
+  if (quickMachine) return (<OrdenMantenimientoForm open={Boolean(quickMachine)} onClose={() => setQuickMachine(null)} maquinarias={maquinarias} tecnicos={tecnicos} initialMachine={quickMachine?.id} ordenes={ordenes} onSave={order => {
+      setOrdenes(previous => [order, ...previous]);
+      setSelected(null);
+      setQuickMachine(null);
+      setNotice(`Orden ${order.id} creada como pendiente.`);
+    }} />);
+  if (form) return (<FormPage open={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? `Editar ${form.codigo}` : 'Nueva maquinaria'} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Crear maquinaria'}>
+      {form && <><FormSection number={1} title="Identificación y operación">{form.id && <Typography variant="body2" color="text.secondary">Código: {form.codigo}</Typography>}<Grid container spacing={2}><Grid size={{ xs: 12, sm: 8 }}><TextField size="small" fullWidth autoFocus required label="Descripción" value={form.nombre} onChange={e => setForm({
+          ...form,
+          nombre: e.target.value
+        })} error={Boolean(error) && !form.nombre.trim()} helperText={error && !form.nombre.trim() ? 'Ingresá la descripción de la máquina.' : ''} /></Grid>
+      <Grid size={{
+            xs: 12,
+            sm: 4
+          }}><TextField size="small" fullWidth required type="number" label="Horas de operación" value={form.horasUso} onChange={e => setForm({
+              ...form,
+              horasUso: e.target.value
+            })} slotProps={{
+              htmlInput: {
+                min: 0,
+                step: 1,
+                inputMode: 'numeric'
+              }
+            }} error={Boolean(error) && (form.horasUso === '' || Number(form.horasUso) < 0)} helperText="Horas acumuladas registradas." /></Grid></Grid>
+      <TextField size="small" label="Observaciones técnicas" multiline minRows={3} value={form.observaciones} onChange={e => setForm({
+          ...form,
+          observaciones: e.target.value
+        })} /></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
+    </FormPage>);
   return <ModuleSurface>
     {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{
       mb: 2
@@ -89,35 +119,8 @@ export default function MaquinariaScreen() {
           ...m
         });
       }} label="Editar" color="primary"><EditOutlinedIcon /></RecordIcon><RecordIcon onClick={() => setDeleting(m)} label="Eliminar" color="error"><DeleteOutlineIcon /></RecordIcon></>} />
-    <OrdenMantenimientoForm open={Boolean(quickMachine)} onClose={() => setQuickMachine(null)} maquinarias={maquinarias} tecnicos={tecnicos} initialMachine={quickMachine?.id} ordenes={ordenes} onSave={order => {
-      setOrdenes(previous => [order, ...previous]);
-      setSelected(null);
-      setQuickMachine(null);
-      setNotice(`Orden ${order.id} creada como pendiente.`);
-    }} />
-    <FormDialog open={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? `Editar ${form.codigo}` : 'Nueva maquinaria'} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Crear maquinaria'}>
-      {form && <><FormSection number={1} title="Identificación y operación">{form.id && <Typography variant="body2" color="text.secondary">Código: {form.codigo}</Typography>}<Grid container spacing={2}><Grid size={{ xs: 12, sm: 8 }}><TextField fullWidth autoFocus required label="Descripción" value={form.nombre} onChange={e => setForm({
-          ...form,
-          nombre: e.target.value
-        })} error={Boolean(error) && !form.nombre.trim()} helperText={error && !form.nombre.trim() ? 'Ingresá la descripción de la máquina.' : ''} /></Grid>
-      <Grid size={{
-            xs: 12,
-            sm: 4
-          }}><TextField fullWidth required type="number" label="Horas de operación" value={form.horasUso} onChange={e => setForm({
-              ...form,
-              horasUso: e.target.value
-            })} slotProps={{
-              htmlInput: {
-                min: 0,
-                step: 1,
-                inputMode: 'numeric'
-              }
-            }} error={Boolean(error) && (form.horasUso === '' || Number(form.horasUso) < 0)} helperText="Horas acumuladas registradas." /></Grid></Grid>
-      <TextField label="Observaciones técnicas" multiline minRows={3} value={form.observaciones} onChange={e => setForm({
-          ...form,
-          observaciones: e.target.value
-        })} /></FormSection>{error && <Alert severity="error">{error}</Alert>}</>}
-    </FormDialog>
+
+
     <FormDialog open={Boolean(selected)} onClose={() => setSelected(null)} title="Ficha de maquinaria">{selected && <><FichaMaquinariaDetalle maquinaria={selected} /><Button variant="contained" onClick={() => newOrder(selected)}>Crear orden de mantenimiento</Button></>}</FormDialog>
     <FormDialog open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Eliminar maquinaria" onSubmit={event => {
       event.preventDefault();

@@ -34,7 +34,7 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
           onChange={c => cambiar({ idCliente: c?.idCliente ?? '', idPresupuestoCliente: '', telefonoPedido: c?.telefono || '', calleEntrega: c?.calle || '', alturaEntrega: c?.altura || '', localidadEntrega: c?.localidad || '',
             domicilioEntrega: conEnvio && c?.calle ? armarDomicilio(c.calle, c.altura, c.localidad) : 'Retiro en Local Comercial' })} />
       </Box>
-      <TextField select size="small" label="Tipo de pedido" value={datos.tipoPedido} disabled={!cliente} onChange={event => {
+      <TextField select size="small" required label="Tipo de pedido" value={datos.tipoPedido} disabled={!cliente} onChange={event => {
         const tipo = event.target.value;
         const min = ['Mayorista', 'Semanal'].includes(tipo) ? 10 : 1;
         const esDonacion = tipo === 'Donación';
@@ -49,7 +49,7 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
           return { ...item, cantidad, subtotal: cantidad * item.precioUnitario };
         });
         cambiar({ tipoPedido: tipo, esDonacion, esCanje: esDonacion ? false : datos.esCanje, idPresupuestoCliente: '',
-          diaEntregaHabitual: tipo === 'Semanal' ? datos.diaEntregaHabitual || 'Lunes' : '',
+          diaEntregaHabitual: tipo === 'Semanal' ? datos.diaEntregaHabitual || '' : '',
           descuentoAplicado: esSinCargo ? 100 : min === 10 ? 10 : 0, items });
       }}><MenuItem value="Minorista">Minorista</MenuItem><MenuItem value="Mayorista">Evento (Mayorista)</MenuItem><MenuItem value="Semanal">Semanal</MenuItem><MenuItem value="Donación">Donación (sin costo)</MenuItem></TextField>
       {mayorista && <BuscadorDocumento disabled={sinBase} options={presupuestosCliente} value={presupuestosCliente.find(p => p.idPresupuestoCliente === datos.idPresupuestoCliente) || null}
@@ -77,7 +77,7 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
         </Box>
       )}
       <TextField size="small" label="Teléfono" type="tel" disabled={sinBase} value={datos.telefonoPedido || ''} onChange={event => cambiar({ telefonoPedido: event.target.value })} />
-      <TextField select size="small" label="Medio de pago" disabled={sinBase} value={datos.idMedioDePagoCliente ?? ''} onChange={event => cambiar({ idMedioDePagoCliente: event.target.value, medioPago: MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(event.target.value))?.descripcion || '' })}>
+      <TextField select size="small" required label="Medio de pago" disabled={sinBase} value={datos.idMedioDePagoCliente ?? ''} onChange={event => cambiar({ idMedioDePagoCliente: event.target.value, medioPago: MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(event.target.value))?.descripcion || '' })}>
         {MEDIOS_DE_PAGO.map(medio => <MenuItem key={medio.idMedioDePagoCliente} value={medio.idMedioDePagoCliente}>{medio.descripcion}</MenuItem>)}
       </TextField>
       <TextField size="small" label="Fecha de entrega" type="date" required disabled={sinBase} value={datos.fechaEntregaEstimada || ''} onChange={event => cambiar({ fechaEntregaEstimada: event.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: datos.fechaEmision } }} />

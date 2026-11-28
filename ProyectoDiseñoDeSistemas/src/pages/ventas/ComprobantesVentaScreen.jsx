@@ -43,12 +43,12 @@ export const ComprobantesVentaScreen = () => {
   // Form State Normalizado
   const initialFormState = {
     nroComprobante: '',
-    idComprobantePedidoCliente: 1,
-    idCliente: 2,
-    tipoComprobante: 'Factura A',
+    idComprobantePedidoCliente: '',
+    idCliente: '',
+    tipoComprobante: '',
     fechaEmision: '2026-09-24',
     horaEmision: '10:00',
-    tipoIva: 'Responsable Inscripto',
+    tipoIva: '',
     items: [],
     medioPago: '',
     estado: 'Pendiente de Cobro',

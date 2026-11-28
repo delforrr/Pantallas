@@ -35,11 +35,11 @@ export const ComprobantesPagoScreen = () => {
   // Form State Normalizado
   const initialFormState = {
     nroComprobantePago: '',
-    idCliente: 1,
+    idCliente: '',
     idComprobanteVentaCliente: null,
     idComprobantePedidoCliente: '',
-    idMedioDePagoCliente: 1,
-    montoAbonado: 0,
+    idMedioDePagoCliente: '',
+    montoAbonado: '',
     concepto: '',
     observaciones: '',
   };
@@ -71,7 +71,7 @@ export const ComprobantesPagoScreen = () => {
     const nextNum = pagos.length + 105;
     const generatedNro = `PAG-2026-00${nextNum}`;
     setFormError('');
-    setFormData({ ...initialFormState, ...emisionActual(), nroComprobantePago: generatedNro, idCliente: '', idComprobanteVentaCliente: null, idComprobantePedidoCliente: '', montoAbonado: 0, concepto: '', observaciones: '' });
+    setFormData({ ...initialFormState, ...emisionActual(), nroComprobantePago: generatedNro, idCliente: '', idComprobanteVentaCliente: null, idComprobantePedidoCliente: '', montoAbonado: '', concepto: '', observaciones: '' });
     setOpenForm(true);
   };
 
@@ -292,7 +292,7 @@ export const ComprobantesPagoScreen = () => {
                   </Grid>
                 </Grid>
               }
-              itemsTitle="Por favor suministrar lo siguiente"
+              itemsTitle={null}
               itemsTable={
                 <DetalleItemsVentasTable
                   items={[

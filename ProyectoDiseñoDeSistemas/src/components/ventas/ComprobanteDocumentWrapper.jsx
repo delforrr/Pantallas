@@ -140,8 +140,8 @@ export const ComprobanteDocumentWrapper = ({
         </Box>
       )}
 
-      {/* 3. SECCIÓN ENCABEZADO DE ÍTEMS: "Por favor suministrar lo siguiente" */}
-      <Box
+      {/* Encabezado opcional del detalle del documento. */}
+      {itemsTitle && <Box
         sx={{
           textAlign: 'center',
           py: 0.75,
@@ -155,7 +155,7 @@ export const ComprobanteDocumentWrapper = ({
         <Typography variant="subtitle2" sx={{ fontWeight: 800, fontStyle: 'italic', letterSpacing: '0.5px', color: 'text.primary' }}>
           {itemsTitle}
         </Typography>
-      </Box>
+      </Box>}
 
       {/* 4. SECCIÓN TABLA DE ÍTEMS / PRODUCTOS SOLICITADOS */}
       {itemsTable && <Box sx={{ mb: 2.5 }}>{itemsTable}</Box>}
