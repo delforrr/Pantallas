@@ -17,7 +17,7 @@ export const autenticarCliente = (email, password) => {
     mayoristaItems: {},
     pedidos: [],
     mediosPago: [],
-    cliente: { ...INITIAL_CLIENT_PROFILE, nombre: cuenta.name, razonSocial: cuenta.name, responsable: cuenta.name, email: cuenta.email, cuit: '', dni: '', telefono: '', direccion: '', localidad: '', provincia: '', codigoPostal: '', referencias: '', tipoIva: 'Consumidor Final', tipoCliente: 'Minorista', aceptaCredito: false },
+    cliente: { ...INITIAL_CLIENT_PROFILE, nombre: cuenta.name, razonSocial: cuenta.name, responsable: cuenta.name, email: cuenta.email, cuit: '', dni: '', telefono: '', direccion: '', localidad: '', provincia: '', codigoPostal: '', referencias: '', tipoIva: 'Consumidor Final', aceptaCredito: false },
   };
   currentStore = { ...currentStore, cliente: { ...currentStore.cliente, nombre: cuenta.name, email: cuenta.email } };
   cuentaActiva = cuenta.email;
@@ -285,7 +285,6 @@ export const INITIAL_CLIENT_PROFILE = {
   localidad: 'Trenque Lauquen',
   provincia: 'Buenos Aires',
   tipoIva: 'Responsable Inscripto',
-  tipoCliente: 'Mayorista Registrado (Restaurante)',
   diaEntregaHabitual: 'Jueves',
   aceptaCredito: true,
   limiteCredito: 350000,
@@ -560,7 +559,7 @@ export const clientStore = {
     guardarSesionCliente();
     currentStore = sesionesCliente.get(user.email) || {
       ...currentStore, cart: [], mayoristaItems: {}, pedidos: [], mediosPago: [],
-      cliente: { nombre: user.name, responsable: user.name, razonSocial: user.name, email: user.email, cuit: '', dni: '', telefono: '', direccion: '', localidad: '', provincia: '', codigoPostal: '', referencias: '', tipoIva: 'Consumidor Final', aceptaCredito: false, tipoCliente: 'Minorista' },
+      cliente: { nombre: user.name, responsable: user.name, razonSocial: user.name, email: user.email, cuit: '', dni: '', telefono: '', direccion: '', localidad: '', provincia: '', codigoPostal: '', referencias: '', tipoIva: 'Consumidor Final', aceptaCredito: false },
     };
     currentStore = { ...currentStore, cliente: { ...currentStore.cliente, nombre: user.name, email: user.email } };
     cuentaActiva = user.email;
