@@ -118,12 +118,13 @@ const AppRoot = () => {
   const accesoAdmin = currentPage === 'admin_login' || (user?.role !== 'admin' && Boolean(currentPage) && !['catalogo', 'carrito', 'pedidos_cliente', 'medios_pago', 'mi_perfil', 'ingresar', 'registrarse'].includes(currentPage));
   const paginaPortalCliente = ['catalogo', 'carrito', 'pedidos_cliente', 'medios_pago', 'mi_perfil'].includes(currentPage);
   const accesoCliente = ['ingresar', 'registrarse'].includes(currentPage) || (user?.role !== 'cliente' && ['carrito', 'pedidos_cliente', 'medios_pago', 'mi_perfil'].includes(currentPage));
+  const mostrarPortalCliente = !accesoAdmin && (!user || user.role === 'cliente' || accesoCliente || paginaPortalCliente);
   const theme = React.useMemo(() => getTheme(user?.role === 'cliente' ? 'light' : themeMode), [themeMode, user?.role]);
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {!accesoCliente && !paginaPortalCliente && (
+      {!mostrarPortalCliente && (
         <GlobalStyles
           styles={(t) => ({
             '.MuiButton-root': {
@@ -164,7 +165,7 @@ const AppRoot = () => {
           })}
         />
       )}
-      {accesoAdmin ? <AdminLoginPage /> : !user || user.role === 'cliente' || accesoCliente || paginaPortalCliente ? (
+      {accesoAdmin ? <AdminLoginPage /> : mostrarPortalCliente ? (
         <ClientePortalLayout>{accesoCliente ? <ClienteAccesoScreen key={currentPage} /> : <PageContent />}</ClientePortalLayout>
       ) : (
         <>
