@@ -8,13 +8,17 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { useState } from 'react';
 import { Alert, Grid, Stack, TextField, MenuItem, Typography } from '@mui/material';
+import { useApp } from '../../context/AppContext';
 import { FormSection, FormDialog, ListToolbar, ModuleSurface, RecordsView, StatusChip, RecordIcon, SummaryCards } from '../../components/compras/ModuleUI';
 import { DocumentoUploader } from '../../components/compras/DocumentoUploader';
-import { DetalleItemsTable } from '../../components/compras/DetalleItemsTable';
+import MateriasPrimasOrdenList from '../../components/compras/MateriasPrimasOrdenList';
+import BuscadorInsumos from '../../components/compras/BuscadorInsumos';
 import OrdenCompraForm from '../../components/compras/OrdenCompraForm';
 import { INITIAL_PRESUPUESTOS, INITIAL_PROVEEDORES, INITIAL_ORDENES_COMPRA } from './mockData';
 import { itemTotal, money, nextId, today, validBudget, validItems } from './logic';
+import { savePurchaseOrderDraft } from './purchaseOrderDraft';
 export default function PresupuestoProveedorScreen() {
+  const { navigate } = useApp();
   const [presupuestos, setPresupuestos] = useState(INITIAL_PRESUPUESTOS);
   const [ordenes, setOrdenes] = useState(INITIAL_ORDENES_COMPRA);
   const [search, setSearch] = useState('');
@@ -90,10 +94,20 @@ export default function PresupuestoProveedorScreen() {
       estado: value
     } : item));
   };
+  const acceptBudget = p => {
+    if (p.validezHasta < today()) {
+      setNotice('No se puede aceptar un presupuesto vencido.');
+      return;
+    }
+    const accepted = { ...p, estado: 'Aprobado', documentoUrl: '' };
+    setPresupuestos(previous => previous.map(item => item.id === p.id ? accepted : item));
+    savePurchaseOrderDraft(accepted);
+    navigate('orden_compra');
+  };
   const actions = (p, showDetail = true) => {
     const edit = <RecordIcon onClick={() => { setDetailId(null); openForm(p); }} label="Editar" color="primary"><EditOutlinedIcon /></RecordIcon>;
     const remove = <RecordIcon onClick={() => { setDetailId(null); setDeleting(p); }} label="Eliminar" color="error"><DeleteOutlineIcon /></RecordIcon>;
-    return <>{showDetail && <RecordIcon onClick={() => setDetailId(p.id)} label="Ver detalle" color="default"><VisibilityOutlinedIcon /></RecordIcon>}{effectiveStatus(p) === 'Pendiente' && <><RecordIcon label="Aceptar presupuesto" color="success" onClick={() => changeStatus(p, 'Aprobado')}><CheckCircleOutlinedIcon /></RecordIcon><RecordIcon label="Rechazar presupuesto" color="error" onClick={() => changeStatus(p, 'Rechazado')}><HighlightOffIcon /></RecordIcon></>}{validBudget(p) && <RecordIcon label="Crear orden" color="primary" onClick={() => { setDetailId(null); setBudgetForOrder(p); }}><AddIcon /></RecordIcon>}{edit}{remove}</>;
+    return <>{showDetail && <RecordIcon onClick={() => setDetailId(p.id)} label="Ver detalle" color="default"><VisibilityOutlinedIcon /></RecordIcon>}{effectiveStatus(p) === 'Pendiente' && <><RecordIcon label="Aceptar presupuesto" color="success" onClick={() => acceptBudget(p)}><CheckCircleOutlinedIcon /></RecordIcon><RecordIcon label="Rechazar presupuesto" color="error" onClick={() => changeStatus(p, 'Rechazado')}><HighlightOffIcon /></RecordIcon></>}{validBudget(p) && <RecordIcon label="Crear orden" color="primary" onClick={() => { setDetailId(null); setBudgetForOrder(p); }}><AddIcon /></RecordIcon>}{edit}{remove}</>;
   };
   if (form) return (<FormPage open={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? `Editar ${form.id}` : 'Nuevo presupuesto de proveedor'} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Registrar presupuesto'} maxWidth="lg">{form && <>
       <FormSection number={1} title="Proveedor y vigencia"><Grid container spacing={2}><Grid size={{ xs: 12, sm: 12, md: 6 }}><TextField size="small" fullWidth autoFocus required select label="Proveedor" value={form.proveedorId} onChange={e => setForm({
@@ -125,10 +139,24 @@ export default function PresupuestoProveedorScreen() {
                 shrink: true
               }
             }} error={Boolean(error) && form.validezHasta < form.fechaEmision} helperText={error && form.validezHasta < form.fechaEmision ? 'Debe ser igual o posterior a la emisión.' : ''} /></Grid></Grid>
-      </FormSection><FormSection number={2} title="Insumos e importes"><DetalleItemsTable items={form.items} onChange={items => setForm({
-          ...form,
-          items
-        })} unitReadOnly />
+      </FormSection><FormSection number={2} title="Insumos e importes"><MateriasPrimasOrdenList items={form.items} onChange={items => setForm(previous => ({ ...previous, items }))}>
+        <BuscadorInsumos
+          key={form.proveedorId || 'sin-proveedor'}
+          items={form.items}
+          disabled={!form.proveedorId}
+          onSelect={item => setForm(previous => ({
+            ...previous,
+            items: [...previous.items, {
+              id: Date.now(),
+              materiaPrima: item.nombre,
+              unidad: item.unidad,
+              cantidad: '',
+              precioUnitario: item.precioSugerido,
+              subtotal: 0
+            }]
+          }))}
+        />
+      </MateriasPrimasOrdenList>
       </FormSection><FormSection number={3} title="Observaciones y adjunto"><TextField size="small" multiline minRows={2} label="Observaciones del presupuesto" value={form.observaciones || ''} onChange={e => setForm({
           ...form,
           observaciones: e.target.value

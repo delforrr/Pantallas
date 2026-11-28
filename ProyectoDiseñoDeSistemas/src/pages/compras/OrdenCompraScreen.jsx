@@ -4,13 +4,14 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Stack, Typography } from '@mui/material';
 import { FormDialog, ListToolbar, ModuleSurface, RecordsView, StatusChip, RecordIcon, SummaryCards } from '../../components/compras/ModuleUI';
 import OrdenCompraForm from '../../components/compras/OrdenCompraForm';
 import RecepcionForm from '../../components/compras/RecepcionForm';
 import { INITIAL_PROVEEDORES, INITIAL_PRESUPUESTOS, INITIAL_FACTURAS, initialReceptionState } from './mockData';
 import { money } from './logic';
+import { readPurchaseOrderDraft, clearPurchaseOrderDraft } from './purchaseOrderDraft';
 export default function OrdenCompraScreen() {
   const [data, setData] = useState(initialReceptionState);
   const [search, setSearch] = useState('');
@@ -20,6 +21,12 @@ export default function OrdenCompraScreen() {
   const [deleting, setDeleting] = useState(null);
   const [receiving, setReceiving] = useState(null);
   const [notice, setNotice] = useState('');
+  const [acceptedBudget] = useState(() => readPurchaseOrderDraft());
+  const [budgetDraft, setBudgetDraft] = useState(acceptedBudget);
+  const presupuestos = acceptedBudget ? [acceptedBudget, ...INITIAL_PRESUPUESTOS.filter(p => p.id !== acceptedBudget.id)] : INITIAL_PRESUPUESTOS;
+  useEffect(() => {
+    clearPurchaseOrderDraft();
+  }, []);
   const {
     ordenes,
     remitos
@@ -38,7 +45,15 @@ export default function OrdenCompraScreen() {
       ordenes: previous.ordenes.map(order => order.id === o.id ? { ...order, estado: 'Enviada' } : order)
     }))}><SendOutlinedIcon /></RecordIcon>}{['Enviada', 'Recibida Parcial'].includes(o.estado) && <RecordIcon label="Recibir mercadería" color="primary" onClick={() => { setDetailId(null); setReceiving(o.id); }}><Inventory2OutlinedIcon /></RecordIcon>}{edit}{remove}</>;
   };
-  if (form) return (<OrdenCompraForm key={form.id || 'new'} open initial={form.id ? form : undefined} presupuestos={INITIAL_PRESUPUESTOS} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setForm(null)} onSave={order => {
+  if (budgetDraft) return (<OrdenCompraForm key={`budget-${budgetDraft.id}`} open budget={budgetDraft} presupuestos={presupuestos} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setBudgetDraft(null)} onSave={order => {
+      setData(previous => ({
+        ...previous,
+        ordenes: [order, ...previous.ordenes]
+      }));
+      setBudgetDraft(null);
+      setNotice(`Orden ${order.id} guardada.`);
+    }} />);
+  if (form) return (<OrdenCompraForm key={form.id || 'new'} open initial={form.id ? form : undefined} presupuestos={presupuestos} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setForm(null)} onSave={order => {
       setData(previous => ({
         ...previous,
         ordenes: form.id ? previous.ordenes.map(o => o.id === order.id ? order : o) : [order, ...previous.ordenes]
@@ -46,7 +61,7 @@ export default function OrdenCompraScreen() {
       setForm(null);
       setNotice(`Orden ${order.id} guardada.`);
     }} />);
-  if (receiving) return (<RecepcionForm key={receiving} state={data} initialOrder={receiving} onClose={() => setReceiving(null)} onReceive={(next, receipt) => {
+  if (receiving) return (<RecepcionForm key={receiving} state={data} initialOrder={receiving} proveedores={INITIAL_PROVEEDORES} onClose={() => setReceiving(null)} onReceive={(next, receipt) => {
       setData(next);
       setReceiving(null);
       setNotice(`Remito ${receipt.id} confirmado. Stock y saldo de la orden actualizados.`);

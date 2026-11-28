@@ -2,22 +2,11 @@ import FormPage from '../shared/FormPage';
 import { useState } from 'react';
 import { Alert, Autocomplete, Box, Grid, MenuItem, TextField, Typography } from '@mui/material';
 import MateriasPrimasOrdenList from './MateriasPrimasOrdenList';
+import BuscadorInsumos from './BuscadorInsumos';
 import { FormSection } from "./ModuleUI";
-import { DEFAULT_INSUMOS_CATALOG } from './catalog';
 import { INITIAL_FACTURAS } from '../../pages/compras/mockData';
 import { itemTotal, nextId, today, validBudget, validItems } from '../../pages/compras/logic';
-const TIPOS_MATERIA_PRIMA = ['Harinas y Cereales', 'Frescos y Granja', 'Lácteos', 'Verduras', 'Carnes', 'Condimentos', 'Packaging'];
 const CONDICIONES_PAGO = [...new Set(INITIAL_FACTURAS.map(factura => factura.condicionPago).filter(Boolean))];
-const tipoDeInsumo = nombre => {
-  const texto = nombre.toLocaleLowerCase('es');
-  if (/harina|semol/.test(texto)) return 'Harinas y Cereales';
-  if (/huevo|maple/.test(texto)) return 'Frescos y Granja';
-  if (/ricotta|queso|muzzarella|parmesano/.test(texto)) return 'Lácteos';
-  if (/espinaca|verdura/.test(texto)) return 'Verduras';
-  if (/carne|vacuna/.test(texto)) return 'Carnes';
-  if (/caja|bandeja|pote|envase/.test(texto)) return 'Packaging';
-  return 'Condimentos';
-};
 export default function OrdenCompraForm({
   open,
   onClose,
@@ -28,8 +17,6 @@ export default function OrdenCompraForm({
   ordenes,
   onSave
 }) {
-  const [tipoInsumo, setTipoInsumo] = useState('TODOS');
-  const [busquedaInsumo, setBusquedaInsumo] = useState('');
   const [form, setForm] = useState(() => initial ? {
     ...initial,
     modalidad: initial.presupuestoId ? 'presupuesto' : 'directa',
@@ -114,7 +101,22 @@ export default function OrdenCompraForm({
       <Grid size={{ xs: 12, sm: 6 }}><TextField select size="small" fullWidth required label="Condición de pago acordada" value={form.formaPago} onChange={e => setForm({ ...form, formaPago: e.target.value })}><MenuItem value="">Seleccioná una condición</MenuItem>{CONDICIONES_PAGO.map(condicion => <MenuItem key={condicion} value={condicion}>{condicion}</MenuItem>)}</TextField></Grid>
     </Grid>
 
-    </FormSection><FormSection number={2} title="Insumos e importes"><MateriasPrimasOrdenList items={form.items} onChange={items => setForm(previous => ({ ...previous, items }))}>{!form.presupuestoId && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}><TextField select size="small" label="Tipo de materia prima" value={tipoInsumo} onChange={e => { setTipoInsumo(e.target.value); setBusquedaInsumo(''); }} sx={{ minWidth: 170 }}><MenuItem value="TODOS">Todos los tipos</MenuItem>{TIPOS_MATERIA_PRIMA.map(tipo => <MenuItem key={tipo} value={tipo}>{tipo}</MenuItem>)}</TextField><Autocomplete options={DEFAULT_INSUMOS_CATALOG.filter(i => (tipoInsumo === 'TODOS' || tipoDeInsumo(i.nombre) === tipoInsumo) && !form.items.some(item => item.materiaPrima === i.nombre))} value={null} inputValue={busquedaInsumo} forcePopupIcon={false} disabled={!proveedorSeleccionado} onInputChange={(_, value, reason) => setBusquedaInsumo(reason === 'input' ? value : '')} onChange={(_, item) => { if (!item) return; setForm(previous => ({ ...previous, items: [...previous.items, { id: Date.now(), materiaPrima: item.nombre, unidad: item.unidad, cantidad: '', precioUnitario: item.precioSugerido, subtotal: 0 }] })); setBusquedaInsumo(''); }} getOptionLabel={item => item.nombre} noOptionsText="No se encontraron coincidencias" sx={{ width: { xs: '100%', sm: 400 } }} renderInput={params => <TextField {...params} size="small" label="Buscar materia prima" placeholder="Escribí el nombre del insumo" />} /></Box>}
+    </FormSection><FormSection number={2} title="Insumos e importes"><MateriasPrimasOrdenList items={form.items} onChange={items => setForm(previous => ({ ...previous, items }))}>
+      {!form.presupuestoId && <BuscadorInsumos
+        items={form.items}
+        disabled={!proveedorSeleccionado}
+        onSelect={item => setForm(previous => ({
+          ...previous,
+          items: [...previous.items, {
+            id: Date.now(),
+            materiaPrima: item.nombre,
+            unidad: item.unidad,
+            cantidad: '',
+            precioUnitario: item.precioSugerido,
+            subtotal: 0
+          }]
+        }))}
+      />}
 
     </MateriasPrimasOrdenList>
     <TextField size="small" multiline minRows={2} label="Observaciones de la orden" value={form.observaciones || ''} onChange={e => setForm({
