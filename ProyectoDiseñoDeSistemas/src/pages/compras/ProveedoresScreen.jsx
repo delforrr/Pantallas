@@ -268,27 +268,18 @@ export const ProveedoresScreen = () => {
                   </Select>
                 </FormControl>
               </Grid>
-              {isEditing && <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="prov-estado-label">
-                      Estado del Proveedor
-                    </InputLabel>
-                    <Select size="small" labelId="prov-estado-label" value={formData.estado || "Activo"} label="Estado del Proveedor" onChange={e => setFormData({
-                  ...formData,
-                  estado: e.target.value
-                })}>
-                      <MenuItem value="Activo">
-                        {nombreEstado('Activo')}
-                      </MenuItem>
-                      <MenuItem value="Inactivo">
-                        {nombreEstado('Inactivo')}
-                      </MenuItem>
-                    </Select>
-                  </FormControl>
-                </Grid>}
+              {isEditing && <Grid size={{ xs: 12, sm: 6 }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="prov-estado-label">Estado del Proveedor</InputLabel>
+                  <Select size="small" labelId="prov-estado-label" value={formData.estado || "Activo"} label="Estado del Proveedor" onChange={e => setFormData({
+                    ...formData,
+                    estado: e.target.value
+                  })}>
+                    <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
+                    <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>}
             </Grid>
           </FormSection>
 
@@ -318,7 +309,7 @@ export const ProveedoresScreen = () => {
 
           {/* Sección 3: Domicilio e Insumos */}
           <FormSection number={3} title="Domicilio fiscal">
-            <DomicilioProveedorFields value={formData} onChange={setFormData} legacyNoNumber={isEditing && selectedProveedor?.altura === 'S/N'} />
+            <DomicilioProveedorFields value={formData} onChange={setFormData} legacyNoNumber={isEditing && selectedProveedor?.altura === 'S/N'} showAddButtons={false} />
           </FormSection>
         </FormBlock>
 </FormPage>);

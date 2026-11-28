@@ -6,7 +6,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { FormDialog } from './ModuleUI';
 import { selectAddressOption } from '../../pages/compras/addressCatalog';
 
-export default function DomicilioProveedorFields({ value, onChange, legacyNoNumber }) {
+export default function DomicilioProveedorFields({ value, onChange, legacyNoNumber, showAddButtons = true }) {
   const [adding, setAdding] = useState(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +48,7 @@ export default function DomicilioProveedorFields({ value, onChange, legacyNoNumb
             <MenuItem value="">Sin seleccionar</MenuItem>
             {opciones(opcionesPorCampo[type], value[type]).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(option => <MenuItem key={option.id} value={option.id} sx={{ whiteSpace: 'normal' }}>{option.nombre}</MenuItem>)}
           </TextField>
-          <Tooltip title={helper || `Agregar ${type}`} arrow><span><IconButton aria-label={`Agregar ${type}`} disabled={disabled} onClick={() => { setAdding(type); setName(''); setError(''); }} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }}><AddIcon /></IconButton></span></Tooltip>
+          {showAddButtons && <Tooltip title={helper || `Agregar ${type}`} arrow><span><IconButton aria-label={`Agregar ${type}`} disabled={disabled} onClick={() => { setAdding(type); setName(''); setError(''); }} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }}><AddIcon /></IconButton></span></Tooltip>}
         </Stack></Grid>;
       })}
       <Grid size={{ xs: 12, sm: 6 }}><Grid container spacing={1.5}>
@@ -57,9 +57,9 @@ export default function DomicilioProveedorFields({ value, onChange, legacyNoNumb
         <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth size="small" label="Depto" value={value.depto ?? ''} onChange={event => onChange({ ...value, depto: event.target.value })} autoComplete="off" /></Grid>
       </Grid></Grid>
     </Grid>
-    <FormDialog open={Boolean(adding)} onClose={() => setAdding(null)} title={`Agregar ${adding || ''}`} onSubmit={add} action="Agregar" maxWidth="sm">
+    {showAddButtons && <FormDialog open={Boolean(adding)} onClose={() => setAdding(null)} title={`Agregar ${adding || ''}`} onSubmit={add} action="Agregar" maxWidth="sm">
       {adding !== 'provincia' && <Typography variant="body2" color="text.secondary">{nombreCatalogo(catalogos.provincias, value.provincia)}{adding === 'calle' ? ` · ${nombreCatalogo(catalogos.localidades, value.localidad)}` : ''}</Typography>}
       <TextField autoFocus fullWidth required label={`Nombre de ${adding === 'calle' ? 'la calle' : adding === 'localidad' ? 'la localidad' : 'la provincia'}`} value={name} onChange={event => { setName(event.target.value); setError(''); }} error={Boolean(error)} helperText={error || undefined} />
-    </FormDialog>
+    </FormDialog>}
   </>;
 }
