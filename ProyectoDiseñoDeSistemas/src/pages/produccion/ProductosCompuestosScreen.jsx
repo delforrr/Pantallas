@@ -485,18 +485,6 @@ export const ProductosCompuestosScreen = () => {
               />
           </Box>
         </FormSection>
-        <FormSection number={3} title="Descripción">
-          <TextField
-            label="Descripción"
-            fullWidth
-            size="small"
-            multiline
-            minRows={3}
-            value={formState.descripcion}
-            onChange={(e) => setFormState({ ...formState, descripcion: e.target.value })}
-            placeholder="Breve descripción o notas del producto"
-          />
-        </FormSection>
       </FormPage>{formNotification}</>);
   if (stockModalProducto) return (<><FormPage open={Boolean(stockModalProducto)} onClose={() => setStockModalProducto(null)} title={<>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
