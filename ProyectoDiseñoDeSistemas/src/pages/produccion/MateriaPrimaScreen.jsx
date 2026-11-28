@@ -238,7 +238,7 @@ export const MateriaPrimaScreen = () => {
                 helperText="Asignado automáticamente"
               />
             </Grid>}
-            <Grid size={{ xs: 12, sm: 4 }}   >
+            <Grid size={{ xs: 12, sm: 6 }}   >
               <TextField
                 select
                 required
@@ -256,7 +256,7 @@ export const MateriaPrimaScreen = () => {
                 ))}
               </TextField>
             </Grid>
-            <Grid size={{ xs: 12, sm: 8 }}   >
+            <Grid size={{ xs: 12, sm: 6 }}   >
               <TextField
                 label="Nombre de la Materia Prima"
                 fullWidth
