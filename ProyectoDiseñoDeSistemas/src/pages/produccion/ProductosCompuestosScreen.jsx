@@ -431,21 +431,6 @@ export const ProductosCompuestosScreen = () => {
                 ))}
               </TextField>
             </Grid>
-            {editingProducto && (
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  label="Estado"
-                  fullWidth
-                  size="small"
-                  value={formState.estado}
-                  onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
-                >
-                  <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
-                  <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
-                </TextField>
-              </Grid>
-            )}
           </Grid>
         </FormSection>
         <FormSection number={2} title="Inventario y comercialización">
