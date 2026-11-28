@@ -52,23 +52,30 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import EmailIcon from '@mui/icons-material/Email';
 
-import { INITIAL_CLIENTES, INITIAL_COMPROBANTES_VENTA, calcularEstadoMoroso } from './mockData';
+import { INITIAL_COMPROBANTES_VENTA, calcularEstadoMoroso } from './mockData';
+import { obtenerClientes, guardarClientes, clienteParaDocumentos } from './clientesStore';
 import { ClienteMorosoAlert } from '../../components/ventas';
 import { SummaryCards, RecordIcon } from '../../components/shared/ModuleUI';
 
 export const ClientesScreen = () => {
-  const { catalogos: { iva, provincias, localidades, calles } } = useApp();
-  const [clientes, setClientes] = useState(() => INITIAL_CLIENTES.map(c => ({
+  const { catalogos: { iva, provincias, localidades, calles }, navigate } = useApp();
+  const [desdePedido, setDesdePedido] = useState(() => {
+    try {
+      return sessionStorage.getItem('pastafab_clientes_desde_pedido') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [clientes, setClientes] = useState(() => obtenerClientes().map(c => ({
     ...c, localidad: localidadId(c.provincia, c.localidad),
     calle: c.calle ? calleId(c.provincia, c.localidad, c.calle) : '',
   })));
   const [viewMode, setViewMode] = useState('table');
   const [searchTerm, setSearchTerm] = useState('');
-  const [tipoFilter, setTipoFilter] = useState('TODOS');
   const [estadoFilter, setEstadoFilter] = useState('TODOS');
 
   // Modales
-  const [openForm, setOpenForm] = useState(false);
+  const [openForm, setOpenForm] = useState(desdePedido);
   const [openDetail, setOpenDetail] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
 
@@ -88,7 +95,6 @@ export const ClientesScreen = () => {
     localidad: '',
     provincia: '',
     tipoIva: opciones(iva)[0]?.id ?? '',
-    tipoCliente: 'Mayorista (Restaurante / Semanal)',
     aceptaCredito: false,
     limiteCredito: 0,
     creditoUsado: 0,
@@ -107,29 +113,22 @@ export const ClientesScreen = () => {
         item.cuit.includes(searchTerm) ||
         item.responsable.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const matchTipo =
-        tipoFilter === 'TODOS' ||
-        (tipoFilter === 'MAYORISTA' && item.tipoCliente.includes('Mayorista')) ||
-        (tipoFilter === 'MINORISTA' && item.tipoCliente.includes('Minorista')) ||
-        (tipoFilter === 'INSTITUCION' && item.tipoCliente.includes('Institución'));
-
       const matchEstado =
         estadoFilter === 'TODOS' ||
         (estadoFilter === 'ACTIVO' && item.estado === 'Activo' && !morosidad.esMoroso) ||
         (estadoFilter === 'MOROSO' && morosidad.esMoroso) ||
         (estadoFilter === 'INACTIVO' && item.estado === 'Inactivo');
 
-      return matchSearch && matchTipo && matchEstado;
+      return matchSearch && matchEstado;
     });
-  }, [clientes, searchTerm, tipoFilter, estadoFilter]);
+  }, [clientes, searchTerm, estadoFilter]);
 
   // Estadísticas rápidas
   const stats = useMemo(() => {
     const total = clientes.length;
-    const mayoristas = clientes.filter((c) => c.tipoCliente.includes('Mayorista')).length;
     const morosos = clientes.filter((c) => calcularEstadoMoroso(c, INITIAL_COMPROBANTES_VENTA).esMoroso).length;
     const creditoOtorgado = clientes.reduce((acc, c) => acc + (c.aceptaCredito ? c.limiteCredito : 0), 0);
-    return { total, mayoristas, morosos, creditoOtorgado };
+    return { total, morosos, creditoOtorgado };
   }, [clientes]);
 
   // Handlers
@@ -156,22 +155,44 @@ export const ClientesScreen = () => {
     setOpenDelete(true);
   };
 
+  const persistirClientes = (lista) => {
+    setClientes(lista);
+    guardarClientes(lista.map(clienteParaDocumentos));
+  };
+
+  const volverAlPedido = () => {
+    try {
+      sessionStorage.removeItem('pastafab_clientes_desde_pedido');
+    } catch {
+      // El indicador es opcional si el almacenamiento no está disponible.
+    }
+    setDesdePedido(false);
+    navigate('pedidos');
+  };
+
   const handleSave = () => {
     if (!formData.razonSocial || !formData.cuit || !formData.tipoIva) return;
 
     if (isEditing) {
-      setClientes((prev) =>
-        prev.map((c) => (c.idCliente === selectedCliente.idCliente ? { ...formData, idCliente: selectedCliente.idCliente } : c))
-      );
+      persistirClientes(clientes.map((c) => (c.idCliente === selectedCliente.idCliente ? { ...formData, idCliente: selectedCliente.idCliente } : c)));
     } else {
       const newId = clientes.length > 0 ? Math.max(...clientes.map((c) => c.idCliente)) + 1 : 1;
-      setClientes((prev) => [...prev, { ...formData, idCliente: newId }]);
+      persistirClientes([...clientes, { ...formData, idCliente: newId }]);
+      if (desdePedido) {
+        try {
+          sessionStorage.setItem('pastafab_cliente_para_pedido', String(newId));
+        } catch {
+          // El cliente ya quedó guardado en memoria aunque no se pueda seleccionar automáticamente.
+        }
+        volverAlPedido();
+        return;
+      }
     }
     setOpenForm(false);
   };
 
   const handleDeleteConfirm = () => {
-    setClientes((prev) => prev.filter((c) => c.idCliente !== selectedCliente.idCliente));
+    persistirClientes(clientes.filter((c) => c.idCliente !== selectedCliente.idCliente));
     setOpenDelete(false);
   };
 
@@ -218,12 +239,10 @@ export const ClientesScreen = () => {
         </Button>
       </Box>
 
-
       {/* Métricas estilo Maquinaria */}
       <SummaryCards
         items={[
           { label: 'Total Clientes', value: stats.total, color: 'primary.main' },
-          { label: 'Clientes Mayoristas', value: stats.mayoristas, color: 'info.main' },
           { label: 'Crédito Autorizado Total', value: `$${stats.creditoOtorgado.toLocaleString()}`, color: 'warning.main' },
           { label: 'Clientes Morosos', value: stats.morosos, color: 'error.main' },
         ]}
@@ -232,7 +251,7 @@ export const ClientesScreen = () => {
       {/* Buscador y Filtros */}
       <Paper elevation={1} sx={{ p: 2, mb: 3, borderRadius: '14px' }}>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} md={5}>
+          <Grid item xs={12} md={7}>
             <TextField
               fullWidth
               size="small"
@@ -250,18 +269,7 @@ export const ClientesScreen = () => {
               }}
             />
           </Grid>
-          <Grid item xs={6} md={3}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Tipo de Cliente</InputLabel>
-              <Select value={tipoFilter} label="Tipo de Cliente" onChange={(e) => setTipoFilter(e.target.value)}>
-                <MenuItem value="TODOS">Todos los tipos</MenuItem>
-                <MenuItem value="MAYORISTA">Mayoristas</MenuItem>
-                <MenuItem value="MINORISTA">Minoristas / Mostrador</MenuItem>
-                <MenuItem value="INSTITUCION">Instituciones</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-          <Grid item xs={6} md={2.5}>
+          <Grid item xs={12} md={3.5}>
             <FormControl fullWidth size="small">
               <InputLabel>Estado Morosidad</InputLabel>
               <Select value={estadoFilter} label="Estado Morosidad" onChange={(e) => setEstadoFilter(e.target.value)}>
@@ -292,7 +300,6 @@ export const ClientesScreen = () => {
                 <TableCell sx={{ fontWeight: 700 }}>CUIT</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Responsable</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Teléfono</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Tipo de Cliente</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Estado</TableCell>
                 <TableCell align="center" sx={{ fontWeight: 700 }}>Acciones</TableCell>
               </TableRow>
@@ -300,7 +307,7 @@ export const ClientesScreen = () => {
             <TableBody>
               {filteredClientes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                  <TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                     No se encontraron clientes que coincidan con la búsqueda.
                   </TableCell>
                 </TableRow>
@@ -321,9 +328,6 @@ export const ClientesScreen = () => {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{cliente.telefono}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip label={cliente.tipoCliente} size="small" color="primary" variant="outlined" sx={{ fontWeight: 500 }} />
                     </TableCell>
                     <TableCell>
                       {getStatusChip(cliente)}
@@ -361,10 +365,6 @@ export const ClientesScreen = () => {
                     ID: #{cliente.idCliente} • CUIT: {cliente.cuit} • {nombreCatalogo(iva, cliente.tipoIva)}
                   </Typography>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                    <StorefrontIcon fontSize="small" color="action" />
-                    <Typography variant="body2">{cliente.tipoCliente}</Typography>
-                  </Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                     <PhoneIcon fontSize="small" color="action" />
                     <Typography variant="body2">{cliente.telefono} ({cliente.responsable})</Typography>
@@ -446,23 +446,6 @@ export const ClientesScreen = () => {
                       onChange={(e) => setFormData({ ...formData, tipoIva: e.target.value })}
                     >
                       {opciones(iva, selectedCliente?.tipoIva).map(r => <MenuItem key={r.id} value={r.id}>{r.nombre}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Tipo de Cliente</InputLabel>
-                    <Select
-                      value={formData.tipoCliente}
-                      label="Tipo de Cliente"
-                      onChange={(e) => setFormData({ ...formData, tipoCliente: e.target.value })}
-                    >
-                      <MenuItem value="Mayorista (Restaurante / Semanal)">Mayorista (Restaurante / Semanal)</MenuItem>
-                      <MenuItem value="Mayorista (Supermercado / Fijo Semanal)">Mayorista (Supermercado / Fijo Semanal)</MenuItem>
-                      <MenuItem value="Mayorista (Hotel & Eventos)">Mayorista (Hotel & Eventos)</MenuItem>
-                      <MenuItem value="Minorista / Frecuente">Minorista / Frecuente</MenuItem>
-                      <MenuItem value="Minorista (Mostrador)">Minorista (Mostrador)</MenuItem>
-                      <MenuItem value="Institución Caritativa (Donaciones)">Institución Caritativa (Donaciones)</MenuItem>
                     </Select>
                   </FormControl>
                 </Grid>
@@ -591,7 +574,6 @@ export const ClientesScreen = () => {
                       </Typography>
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                      <Chip label={selectedCliente.tipoCliente} color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
                       {getStatusChip(selectedCliente)}
                     </Box>
                   </Box>

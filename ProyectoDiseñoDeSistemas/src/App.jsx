@@ -24,6 +24,7 @@ import PresupuestosScreen from './pages/ventas/PresupuestosScreen';
 import ComprobantesVentaScreen from './pages/ventas/ComprobantesVentaScreen';
 import ComprobantesPagoScreen from './pages/ventas/ComprobantesPagoScreen';
 import CierreCajaScreen from './pages/ventas/CierreCajaScreen';
+import ConfiguracionMediosPagoScreen from './pages/ventas/ConfiguracionMediosPagoScreen';
 
 import OrdenProduccionScreen from './pages/produccion/OrdenProduccionScreen';
 import RecetasScreen from './pages/produccion/RecetasScreen';
@@ -61,6 +62,7 @@ const SCREEN_MAP = {
   comprobantes_venta: ComprobantesVentaScreen,
   comprobantes_pago: ComprobantesPagoScreen,
   cierre_caja: CierreCajaScreen,
+  config_medios_pago: ConfiguracionMediosPagoScreen,
   orden_produccion: OrdenProduccionScreen,
   recetas: RecetasScreen,
   productos_compuestos: ProductosCompuestosScreen,

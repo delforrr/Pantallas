@@ -79,7 +79,7 @@ export function CantidadProducto({ cantidad, producto, onChange, minimo = 10 }) 
     </Box>;
 }
 
-export function ProductosDocumento({ items, onChange, disabled = false, minimo = 1, sinCargo = false, readOnly = false }) {
+export function ProductosDocumento({ items, onChange, disabled = false, minimo = 1, sinCargo = false, readOnly = false, inmutables = 0 }) {
   const [busqueda, setBusqueda] = useState('');
   const [tipo, setTipo] = useState('TODOS');
   const [subtipo, setSubtipo] = useState('TODOS');
@@ -87,10 +87,13 @@ export function ProductosDocumento({ items, onChange, disabled = false, minimo =
   const delTipo = CATALOGO_PRODUCTOS_VENTAS.filter(p => tipo === 'TODOS' || p.tipoProducto === tipo);
   const subtipos = [...new Set(delTipo.map(p => p.subTipoProducto))];
   const disponibles = delTipo.filter(p => subtipo === 'TODOS' || p.subTipoProducto === subtipo);
-  const cambiarCantidad = (index, cantidad) => onChange(items.map((item, i) => i === index ? { ...item, cantidad, subtotal: cantidad * item.precioUnitario } : item));
+  const cambiarCantidad = (index, cantidad) => {
+    if (index < inmutables) return;
+    onChange(items.map((item, i) => i === index ? { ...item, cantidad, subtotal: cantidad * item.precioUnitario } : item));
+  };
   const agregar = producto => {
     if (!producto || disabled) return;
-    const index = items.findIndex(item => item.idProductoCompuesto === producto.idProductoCompuesto);
+    const index = items.findIndex((item, i) => i >= inmutables && item.idProductoCompuesto === producto.idProductoCompuesto);
     if (index !== -1) { cambiarCantidad(index, Number(items[index].cantidad) + minimo); return; }
     const precio = sinCargo ? 0 : producto.precioUnitario;
     onChange([...items, { idProductoCompuesto: producto.idProductoCompuesto, productoNombre: producto.nombre, cantidad: minimo, precioUnitario: precio, subtotal: minimo * precio }]);
@@ -125,9 +128,9 @@ export function ProductosDocumento({ items, onChange, disabled = false, minimo =
       </Box>
       <Box role="list" aria-label="Productos del documento">{items.map((item, index) => <Box key={`${item.idProductoCompuesto}-${index}`} role="listitem" sx={{ display: 'grid', gridTemplateColumns: 'var(--columnas-producto)', gap: 0.5, alignItems: 'center', px: 1, py: 0.5, minHeight: 40, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
         <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{item.productoNombre}</Typography>
-        {readOnly || disabled ? <Typography variant="body2" sx={{ textAlign: 'center' }}>{item.cantidad}</Typography> : <CantidadProducto cantidad={item.cantidad} producto={item.productoNombre} minimo={minimo} onChange={cantidad => cambiarCantidad(index, cantidad)} />}
+        {readOnly || disabled || index < inmutables ? <Typography variant="body2" sx={{ textAlign: 'center' }}>{item.cantidad}</Typography> : <CantidadProducto cantidad={item.cantidad} producto={item.productoNombre} minimo={minimo} onChange={cantidad => cambiarCantidad(index, cantidad)} />}
         <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{moneda(item.precioUnitario)}</Typography><Typography variant="body2" sx={{ fontWeight: 700, textAlign: 'right', overflowWrap: 'anywhere' }}>{moneda(item.subtotal)}</Typography>
-        {!readOnly && <Tooltip title="Quitar producto"><IconButton disabled={disabled} color="error" aria-label={`Quitar producto ${index + 1}`} onClick={() => onChange(items.filter((_, i) => i !== index))}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip>}
+        {!readOnly && (index < inmutables ? <Box sx={{ width: 32 }} /> : <Tooltip title="Quitar producto"><IconButton disabled={disabled} color="error" aria-label={`Quitar producto ${index + 1}`} onClick={() => onChange(items.filter((_, i) => i !== index))}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip>)}
       </Box>)}</Box>
     </Box>}
   </Paper>;

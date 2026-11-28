@@ -11,9 +11,10 @@ import CloseIcon from '@mui/icons-material/Close';
 
 import PaidIcon from '@mui/icons-material/Paid';
 import PrintIcon from '@mui/icons-material/Print';
-import PaymentsIcon from '@mui/icons-material/Payments';
 
-import { INITIAL_COMPROBANTES_PAGO, INITIAL_CLIENTES, INITIAL_PEDIDOS, MEDIOS_DE_PAGO } from './mockData';
+import { INITIAL_COMPROBANTES_PAGO, INITIAL_CLIENTES, MEDIOS_DE_PAGO } from './mockData';
+import { obtenerPedidos } from './pedidosStore';
+import { obtenerComprobantesVenta, guardarComprobantesVenta } from './comprobantesVentaStore';
 import { ComprobanteDocumentWrapper, DetalleItemsVentasTable } from '../../components/ventas';
 
 export const ComprobantesPagoScreen = () => {
@@ -35,12 +36,12 @@ export const ComprobantesPagoScreen = () => {
   const initialFormState = {
     nroComprobantePago: '',
     idCliente: 1,
-    idComprobantePedidoCliente: 1,
+    idComprobanteVentaCliente: null,
+    idComprobantePedidoCliente: '',
     idMedioDePagoCliente: 1,
-    montoAbonado: 15000,
-    concepto: 'Pago Total Venta Mostrador',
-    nroTransaccion: 'EF-CAJA-05',
-    observaciones: 'Pago en efectivo recibido en caja.',
+    montoAbonado: 0,
+    concepto: '',
+    observaciones: '',
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -70,7 +71,7 @@ export const ComprobantesPagoScreen = () => {
     const nextNum = pagos.length + 105;
     const generatedNro = `PAG-2026-00${nextNum}`;
     setFormError('');
-    setFormData({ ...initialFormState, ...emisionActual(), nroComprobantePago: generatedNro, idCliente: '', idComprobantePedidoCliente: '', montoAbonado: 0, concepto: '', observaciones: '' });
+    setFormData({ ...initialFormState, ...emisionActual(), nroComprobantePago: generatedNro, idCliente: '', idComprobanteVentaCliente: null, idComprobantePedidoCliente: '', montoAbonado: 0, concepto: '', observaciones: '' });
     setOpenForm(true);
   };
 
@@ -96,28 +97,37 @@ export const ComprobantesPagoScreen = () => {
 
   const handleSave = () => {
     const clienteObj = clientesList.find((c) => c.idCliente === formData.idCliente);
-    const pedidoObj = INITIAL_PEDIDOS.find((p) => p.idComprobantePedidoCliente === formData.idComprobantePedidoCliente);
+    const pedidoObj = obtenerPedidos().find((p) => p.idComprobantePedidoCliente === formData.idComprobantePedidoCliente);
+    const facturaObj = obtenerComprobantesVenta().find((v) => v.idComprobantePedidoCliente === pedidoObj?.idComprobantePedidoCliente);
     const medioObj = MEDIOS_DE_PAGO.find((m) => m.idMedioDePagoCliente === formData.idMedioDePagoCliente);
-    if (!clienteObj || !medioObj || !formData.concepto.trim() || !Number.isFinite(Number(formData.montoAbonado)) || Number(formData.montoAbonado) <= 0) {
-      setFormError('Completá el cliente, el medio de pago, el concepto y un monto mayor a cero.');
-      return;
-    }
-    if (formData.idComprobantePedidoCliente && (!pedidoObj || pedidoObj.idCliente !== formData.idCliente)) {
-      setFormError('El pedido debe corresponder al cliente seleccionado.');
+    if (!clienteObj || !pedidoObj || pedidoObj.idCliente !== formData.idCliente || !medioObj || !formData.concepto.trim() || !Number.isFinite(Number(formData.montoAbonado)) || Number(formData.montoAbonado) <= 0) {
+      setFormError('Completá el cliente, el pedido, el medio de pago, el concepto y un monto mayor a cero.');
       return;
     }
 
+    const abonado = pagos.filter((p) => p.idComprobanteVentaCliente === facturaObj?.idComprobanteVentaCliente).reduce((suma, p) => suma + Number(p.montoAbonado || 0), 0);
+    const saldo = facturaObj
+      ? Math.max(0, Number(facturaObj.total) - abonado)
+      : Math.max(0, Number(pedidoObj.total) - Number(pedidoObj.señaPagada || 0));
+    const monto = parseFloat(formData.montoAbonado) || 0;
+
     const payload = {
       ...formData,
-      clienteNombre: clienteObj ? clienteObj.razonSocial : 'Cliente General',
-      nroPedido: pedidoObj ? pedidoObj.nroPedido : 'VENTA-DIRECTA',
-      medioPago: medioObj ? medioObj.descripcion : 'Efectivo',
+      clienteNombre: clienteObj.razonSocial,
+      nroPedido: pedidoObj.nroPedido,
+      idComprobanteVentaCliente: facturaObj?.idComprobanteVentaCliente ?? null,
+      medioPago: medioObj.descripcion,
       ...emisionActual(),
-      montoAbonado: parseFloat(formData.montoAbonado) || 0,
+      montoAbonado: monto,
     };
 
     const newId = pagos.length > 0 ? Math.max(...pagos.map((p) => p.idComprobantePagoCliente)) + 1 : 1;
     setPagos((prev) => [...prev, { ...payload, idComprobantePagoCliente: newId }]);
+    if (facturaObj) {
+      guardarComprobantesVenta(obtenerComprobantesVenta().map((v) => v.idComprobanteVentaCliente === facturaObj.idComprobanteVentaCliente
+        ? { ...v, estado: monto >= saldo ? 'Pagada' : 'Pendiente de Cobro' }
+        : v));
+    }
     setOpenForm(false);
   };
 
@@ -126,7 +136,7 @@ export const ComprobantesPagoScreen = () => {
     setOpenDelete(false);
   };
 
-  if (openForm) return <CobroFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente}
+  if (openForm) return <CobroFormScreen datos={formData} clientes={clientesList} pagos={pagos} onCreateCliente={handleCreateCliente}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError}  />;
 
   return (
@@ -163,18 +173,6 @@ export const ComprobantesPagoScreen = () => {
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#009246', mt: 0.5 }}>
               ${totalCobrado.toLocaleString()}
             </Typography>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} sm={6} md={8}>
-          <Paper sx={{ p: 2, borderRadius: '14px' }} elevation={1}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <PaymentsIcon fontSize="inherit" color="info" /> Medios de Pago Habilitados:
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-              {MEDIOS_DE_PAGO.map((m) => (
-                <Chip key={m.idMedioDePagoCliente} label={m.descripcion} color="primary" size="small" variant="outlined" />
-              ))}
-            </Box>
           </Paper>
         </Grid>
       </Grid>
@@ -222,12 +220,10 @@ export const ComprobantesPagoScreen = () => {
               <TableCell sx={{ fontWeight: 700 }}>Nro Recibo Pago</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Cliente</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Pedido Asociado</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Factura Imputada</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Medio de Pago</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Fecha Emisión</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Hora Emisión</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Concepto Cobro</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Nro Transacción / Posnet</TableCell>
               <TableCell align="right" sx={{ fontWeight: 700 }}>Monto Abonado ($)</TableCell>
               <TableCell align="center" sx={{ fontWeight: 700 }}>Acciones</TableCell>
             </TableRow>
@@ -235,7 +231,7 @@ export const ComprobantesPagoScreen = () => {
           <TableBody>
             {filteredPagos.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                <TableCell colSpan={9} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                   No se encontraron recibos de pago.
                 </TableCell>
               </TableRow>
@@ -247,12 +243,10 @@ export const ComprobantesPagoScreen = () => {
                   </TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{item.clienteNombre}</TableCell>
                   <TableCell><Chip label={item.nroPedido || 'Venta Directa'} size="small" variant="outlined" /></TableCell>
-                  <TableCell><Chip label={item.nroFactura || 'Sin Factura'} size="small" color="default" /></TableCell>
                   <TableCell><Chip label={item.medioPago} color="info" size="small" variant="outlined" /></TableCell>
                   <TableCell>{item.fechaEmision}</TableCell>
                   <TableCell>{item.horaEmision || '12:00'}hs</TableCell>
                   <TableCell>{item.concepto}</TableCell>
-                  <TableCell>{item.nroTransaccion}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 800, color: '#009246' }}>
                     ${item.montoAbonado.toLocaleString()}
                   </TableCell>
@@ -292,13 +286,9 @@ export const ComprobantesPagoScreen = () => {
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>FECHA EMISIÓN:</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPago.fechaEmision}</Typography>
                   </Grid>
-                  <Grid item xs={12} md={7} sx={{ p: 1.5, borderRight: { md: '1px solid rgba(128,128,128,0.3)' } }}>
+                  <Grid item xs={12} sx={{ p: 1.5 }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>MEDIO DE PAGO:</Typography>
                     <Chip label={selectedPago.medioPago} color="info" size="small" sx={{ fontWeight: 700, ml: 1 }} />
-                  </Grid>
-                  <Grid item xs={12} md={5} sx={{ p: 1.5 }}>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>TRANSACCIÓN / TICKET:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedPago.nroTransaccion || '-'}</Typography>
                   </Grid>
                 </Grid>
               }
@@ -313,13 +303,9 @@ export const ComprobantesPagoScreen = () => {
               }
               footerGrid={
                 <Grid container spacing={0}>
-                  <Grid item xs={12} sm={6} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)' }}>
+                  <Grid item xs={12} sx={{ p: 1.5 }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>PEDIDO IMPUTADO:</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{selectedPago.nroPedido || 'Venta Directa'}</Typography>
-                  </Grid>
-                  <Grid item xs={12} sm={6} sx={{ p: 1.5 }}>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>FACTURA ASOCIADA:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedPago.nroFactura || 'Sin Factura Vinculada'}</Typography>
                   </Grid>
                 </Grid>
               }

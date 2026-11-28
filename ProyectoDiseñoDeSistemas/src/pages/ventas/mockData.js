@@ -3,16 +3,17 @@
  * Normalizado según la documentación del Diagrama de Clases UML del Trabajo Práctico Anual.
  *
  * Convenciones de Claves Primarias (PK) y Foráneas (FK) normalizadas:
- * - Cliente: idCliente (PK), cuit, razonSocial, responsable, telefono, email, idLocalidad, calle, altura, localidad, provincia, idTipoIva, tipoIva, tipoCliente, aceptaCredito, limiteCredito, creditoUsado
+ * - Cliente: idCliente (PK), cuit, razonSocial, responsable, telefono, email, idLocalidad, calle, altura, localidad, provincia, idTipoIva, tipoIva, aceptaCredito, limiteCredito, creditoUsado
  *   * NOTA PROFESOR: 'estadoMoroso' NO es un atributo de la clase Cliente, sino un CAMPO CALCULADO en base a facturas/cuentas impagas (>30 días atraso o crédito excedido).
  * - MedioDePagoCliente: idMedioDePagoCliente (PK), descripcion
  * - PresupuestoCliente: idPresupuestoCliente (PK), nroPresupuesto, idCliente (FK), clienteNombre, tipoPedido, fechaEmision, validezHasta, descuentoPorcentaje, subtotal, total, estado, items
- * - ComprobanteDePedidoCliente: idComprobantePedidoCliente (PK), nroPedido, idCliente (FK), clienteNombre, tipoPedido, idDomicilioEntrega, domicilioEntrega, telefonoPedido, fechaEmision, fechaEntregaEstimada, horaEntregaEstimada, idEmpleado, vendedor, estadoPedido, señaExigida, señaPagada, estadoPago, esCanje, esDonacion, descuentoAplicado, total, items
- * - ComprobanteDeVentaCliente: idComprobanteVentaCliente (PK), nroComprobante, idComprobantePedidoCliente (FK), nroPedido, idCliente (FK), clienteNombre, cuitCliente, tipoComprobante, fechaEmision, horaEmision, tipoIva, importeNeto, importeIva, total, estado, condicionPago, diasAtraso
- * - ComprobanteDePagoCliente: idComprobantePagoCliente (PK), nroComprobantePago, idComprobantePedidoCliente (FK), nroPedido, idComprobanteVentaCliente (FK), nroFactura, idCliente (FK), clienteNombre, idMedioDePagoCliente (FK), medioPago, fechaEmision, montoAbonado, concepto, nroTransaccion, observaciones
+ * - ComprobanteDePedidoCliente: idComprobantePedidoCliente (PK), nroPedido, idCliente (FK), clienteNombre, tipoPedido (Mayorista | Minorista | Semanal), diaEntregaHabitual (string, varios días), idDomicilioEntrega, domicilioEntrega, telefonoPedido, fechaEmision, fechaEntregaEstimada, horaEntregaEstimada, idEmpleado, vendedor, idMedioDePagoCliente, medioPago, estadoPedido, señaExigida, señaPagada, esCanje, esDonacion, descuentoAplicado, total, items
+ * - ComprobanteDeVentaCliente: idComprobanteVentaCliente (PK), nroComprobante, idComprobantePedidoCliente (FK), nroPedido, idCliente (FK), clienteNombre, cuitCliente, tipoComprobante, fechaEmision, horaEmision, tipoIva, importeNeto, importeIva, total, estado, medioPago, diasAtraso
+ * - ComprobanteDePagoCliente: idComprobantePagoCliente (PK), nroComprobantePago, idComprobantePedidoCliente (FK), nroPedido, idComprobanteVentaCliente (FK), idCliente (FK), clienteNombre, idMedioDePagoCliente (FK), medioPago, fechaEmision, montoAbonado, concepto, observaciones
  * - CierreCaja: idCierreCaja (PK), fecha, estadoCaja, responsable, fondoInicial, totalIngresosEfectivo, totalIngresosDebito, totalIngresosMercadoPago, totalIngresosCuentaDNI, totalVentasDia, arqueoEfectivoFisico, diferenciaCaja, observaciones, historialCierres
  */
 
+// Días hábiles tabulados para pedidos semanales (se pueden seleccionar varios)
 export const DIAS_ENTREGA_SEMANAL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 // Medios de Pago Normalizados
@@ -21,6 +22,15 @@ export const MEDIOS_DE_PAGO = [
   { idMedioDePagoCliente: 2, descripcion: 'Tarjeta Débito' },
   { idMedioDePagoCliente: 3, descripcion: 'MercadoPago' },
   { idMedioDePagoCliente: 4, descripcion: 'Cuenta DNI' },
+];
+
+// Configuración de Medios de Pago (alta, edición y habilitación en memoria)
+export const INITIAL_CONFIG_MEDIOS_PAGO = [
+  { idMedioDePagoCliente: 1, descripcion: 'Efectivo', detalle: 'Caja principal - Sin costo de procesamiento', activo: true },
+  { idMedioDePagoCliente: 2, descripcion: 'Tarjeta Débito', detalle: 'Terminal POS - Visa / Mastercard', activo: true },
+  { idMedioDePagoCliente: 3, descripcion: 'MercadoPago', detalle: 'QR y link de pago', activo: true },
+  { idMedioDePagoCliente: 4, descripcion: 'Cuenta DNI', detalle: 'QR Cuenta DNI', activo: true },
+  { idMedioDePagoCliente: 5, descripcion: 'Tarjeta Crédito', detalle: 'Pendiente de convenio con la procesadora', activo: false },
 ];
 
 // Clientes Normalizados (Sin atributo 'estadoMoroso' estático)
@@ -39,7 +49,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 1,
     tipoIva: 'Responsable Inscripto',
-    tipoCliente: 'Mayorista (Restaurante / Semanal)',
     aceptaCredito: true,
     limiteCredito: 350000,
     creditoUsado: 120000,
@@ -59,7 +68,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 1,
     tipoIva: 'Responsable Inscripto',
-    tipoCliente: 'Mayorista (Supermercado / Fijo Semanal)',
     aceptaCredito: true,
     limiteCredito: 800000,
     creditoUsado: 340000,
@@ -79,7 +87,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 1,
     tipoIva: 'Responsable Inscripto',
-    tipoCliente: 'Mayorista (Hotel & Eventos)',
     aceptaCredito: true,
     limiteCredito: 500000,
     creditoUsado: 520000, // Credito Usado > LimiteCredito -> Moroso Calculado
@@ -99,7 +106,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 2,
     tipoIva: 'Monotributo',
-    tipoCliente: 'Minorista / Frecuente',
     aceptaCredito: false,
     limiteCredito: 0,
     creditoUsado: 0,
@@ -119,7 +125,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 4,
     tipoIva: 'Exento',
-    tipoCliente: 'Institución Caritativa (Donaciones)',
     aceptaCredito: false,
     limiteCredito: 0,
     creditoUsado: 0,
@@ -139,7 +144,6 @@ export const INITIAL_CLIENTES = [
     provincia: 'Buenos Aires',
     idTipoIva: 3,
     tipoIva: 'Consumidor Final',
-    tipoCliente: 'Minorista (Mostrador)',
     aceptaCredito: false,
     limiteCredito: 0,
     creditoUsado: 0,
@@ -153,7 +157,7 @@ export const INITIAL_PRESUPUESTOS = [
     nroPresupuesto: 'PRE-2026-001',
     idCliente: 3,
     clienteNombre: 'Hotel & Eventos Campo & Plaza',
-    tipoPedido: 'Evento / Cena de Gala (150 personas)',
+    tipoPedido: 'Evento (Mayorista)',
     fechaEmision: '2026-09-20',
     validezHasta: '2026-09-27',
     descuentoPorcentaje: 10,
@@ -174,7 +178,7 @@ export const INITIAL_PRESUPUESTOS = [
     nroPresupuesto: 'PRE-2026-002',
     idCliente: 1,
     clienteNombre: 'Trattoria & Ristorante Italia Bella',
-    tipoPedido: 'Acuerdo Semanal Primavera',
+    tipoPedido: 'Semanal',
     fechaEmision: '2026-09-22',
     validezHasta: '2026-09-29',
     descuentoPorcentaje: 15,
@@ -195,19 +199,19 @@ export const INITIAL_PRESUPUESTOS = [
     nroPresupuesto: 'PRE-2026-003',
     idCliente: 4,
     clienteNombre: 'Rotisería y Salón El Sabor Casero',
-    tipoPedido: 'Pedido Especial Fin de Semana',
+    tipoPedido: 'Evento (Mayorista)',
     fechaEmision: '2026-09-18',
     validezHasta: '2026-09-22',
     descuentoPorcentaje: 5,
-    adelanto50Requerido: 22500,
-    subtotal: 47400,
-    montoDescuento: 2370,
-    total: 45030,
+    adelanto50Requerido: 39500,
+    subtotal: 79000,
+    montoDescuento: 3950,
+    total: 75050,
     estado: 'Expirado',
     observaciones: 'Cotización vencida por falta de confirmación.',
     items: [
-      { idDetallePresupuestoCliente: 16, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 6, precioUnitario: 4500, subtotal: 27000 },
-      { idDetallePresupuestoCliente: 17, idProductoCompuesto: 203, productoNombre: 'Salsa Cuatro Quesos (Pote 500cc)', cantidad: 6, precioUnitario: 3400, subtotal: 20400 },
+      { idDetallePresupuestoCliente: 16, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 10, precioUnitario: 4500, subtotal: 45000 },
+      { idDetallePresupuestoCliente: 17, idProductoCompuesto: 203, productoNombre: 'Salsa Cuatro Quesos (Pote 500cc)', cantidad: 10, precioUnitario: 3400, subtotal: 34000 },
     ],
   },
 ];
@@ -218,8 +222,8 @@ export const INITIAL_PEDIDOS = [
     nroPedido: 'PED-2026-001',
     idCliente: 2,
     clienteNombre: 'Supermercados La Anónima Sucursal 12',
-    tipoPedido: 'Mayorista Semanal Fijo',
-    diaEntregaHabitual: 'Lunes',
+    tipoPedido: 'Semanal',
+    diaEntregaHabitual: 'Lunes, Miércoles, Viernes',
     calleEntrega: 'García Salinas',
     alturaEntrega: '1150',
     localidadEntrega: 'Trenque Lauquen',
@@ -231,10 +235,11 @@ export const INITIAL_PEDIDOS = [
     horaEntregaEstimada: '08:30',
     idEmpleado: 101,
     vendedor: 'Juan Borlini',
+    idMedioDePagoCliente: 3,
+    medioPago: 'MercadoPago',
     estadoPedido: 'En Preparación',
     señaExigida: 0,
     señaPagada: 0,
-    estadoPago: 'Pendiente Cuenta Corriente',
     esCanje: false,
     esDonacion: false,
     descuentoAplicado: 12,
@@ -252,7 +257,7 @@ export const INITIAL_PEDIDOS = [
     nroPedido: 'PED-2026-002',
     idCliente: 3,
     clienteNombre: 'Hotel & Eventos Campo & Plaza',
-    tipoPedido: 'Evento Especial (Cena 48hs)',
+    tipoPedido: 'Mayorista',
     calleEntrega: 'Ruta 5',
     alturaEntrega: 'Km 446',
     localidadEntrega: 'Trenque Lauquen',
@@ -264,10 +269,11 @@ export const INITIAL_PEDIDOS = [
     horaEntregaEstimada: '19:00',
     idEmpleado: 102,
     vendedor: 'Martin Rindlisbacher',
+    idMedioDePagoCliente: 1,
+    medioPago: 'Efectivo',
     estadoPedido: 'Pendiente',
     señaExigida: 81000,
     señaPagada: 81000,
-    estadoPago: 'Seña 50% Pagada',
     esCanje: false,
     esDonacion: false,
     descuentoAplicado: 10,
@@ -285,7 +291,7 @@ export const INITIAL_PEDIDOS = [
     nroPedido: 'PED-2026-003',
     idCliente: 6,
     clienteNombre: 'Mariana Silveyra (Cliente Mostrador)',
-    tipoPedido: 'Venta Mostrador / Local',
+    tipoPedido: 'Minorista',
     calleEntrega: 'Av. Villegas',
     alturaEntrega: '120',
     localidadEntrega: 'Trenque Lauquen',
@@ -297,10 +303,11 @@ export const INITIAL_PEDIDOS = [
     horaEntregaEstimada: '12:15',
     idEmpleado: 103,
     vendedor: 'Delfor Vicondo',
+    idMedioDePagoCliente: 4,
+    medioPago: 'Cuenta DNI',
     estadoPedido: 'Finalizado',
     señaExigida: 0,
     señaPagada: 0,
-    estadoPago: 'Saldado 100%',
     esCanje: false,
     esDonacion: false,
     descuentoAplicado: 0,
@@ -318,7 +325,7 @@ export const INITIAL_PEDIDOS = [
     nroPedido: 'PED-2026-004',
     idCliente: 1,
     clienteNombre: 'Trattoria & Ristorante Italia Bella',
-    tipoPedido: 'Canje por Reclamo (Mal Estado)',
+    tipoPedido: 'Minorista',
     calleEntrega: 'Av. Villegas',
     alturaEntrega: '450',
     localidadEntrega: 'Trenque Lauquen',
@@ -330,10 +337,11 @@ export const INITIAL_PEDIDOS = [
     horaEntregaEstimada: '11:00',
     idEmpleado: 101,
     vendedor: 'Juan Borlini',
+    idMedioDePagoCliente: 1,
+    medioPago: 'Efectivo',
     estadoPedido: 'Finalizado',
     señaExigida: 0,
     señaPagada: 0,
-    estadoPago: 'Canje / $0 Sin Costo',
     esCanje: true,
     esDonacion: false,
     descuentoAplicado: 100,
@@ -349,7 +357,7 @@ export const INITIAL_PEDIDOS = [
     nroPedido: 'PED-2026-005',
     idCliente: 5,
     clienteNombre: 'Hogar de Niños & Ancianos San José',
-    tipoPedido: 'Donación Institucional ($0)',
+    tipoPedido: 'Donación',
     calleEntrega: 'Monferrand',
     alturaEntrega: '320',
     localidadEntrega: 'Trenque Lauquen',
@@ -361,10 +369,11 @@ export const INITIAL_PEDIDOS = [
     horaEntregaEstimada: '18:00',
     idEmpleado: 103,
     vendedor: 'Delfor Vicondo',
+    idMedioDePagoCliente: 1,
+    medioPago: 'Efectivo',
     estadoPedido: 'Finalizado',
     señaExigida: 0,
     señaPagada: 0,
-    estadoPago: 'Donación / $0 Sin Costo',
     esCanje: false,
     esDonacion: true,
     descuentoAplicado: 100,
@@ -394,7 +403,7 @@ export const INITIAL_COMPROBANTES_VENTA = [
     importeIva: 38181.82,
     total: 220000.00,
     estado: 'Pendiente de Cobro',
-    condicionPago: 'Cuenta Corriente (30 días)',
+    medioPago: 'MercadoPago',
     diasAtraso: 0,
   },
   {
@@ -413,7 +422,7 @@ export const INITIAL_COMPROBANTES_VENTA = [
     importeIva: 2620.66,
     total: 15100.00,
     estado: 'Pagada',
-    condicionPago: 'Contado / Cuenta DNI',
+    medioPago: 'Cuenta DNI',
     diasAtraso: 0,
   },
   {
@@ -432,7 +441,7 @@ export const INITIAL_COMPROBANTES_VENTA = [
     importeIva: 28115.70,
     total: 162000.00,
     estado: 'Pendiente de Cobro',
-    condicionPago: 'Cuenta Corriente (30 días)',
+    medioPago: 'Tarjeta Débito',
     diasAtraso: 45, // >30 días -> Moroso Calculado
   },
 ];
@@ -444,7 +453,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     idComprobantePedidoCliente: 2,
     nroPedido: 'PED-2026-002',
     idComprobanteVentaCliente: 3,
-    nroFactura: 'FAC-A-0001-00000185',
     idCliente: 3,
     clienteNombre: 'Hotel & Eventos Campo & Plaza',
     idMedioDePagoCliente: 3,
@@ -453,7 +461,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     horaEmision: '16:30',
     montoAbonado: 81000.00,
     concepto: 'Seña 50% Reserva Evento',
-    nroTransaccion: 'MP-8920194481',
     observaciones: 'Pago de seña recibido vía transferencia QR MercadoPago.',
   },
   {
@@ -462,7 +469,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     idComprobantePedidoCliente: 3,
     nroPedido: 'PED-2026-003',
     idComprobanteVentaCliente: 2,
-    nroFactura: 'REC-B-0001-00000412',
     idCliente: 6,
     clienteNombre: 'Mariana Silveyra',
     idMedioDePagoCliente: 4,
@@ -471,7 +477,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     horaEmision: '12:15',
     montoAbonado: 15100.00,
     concepto: 'Pago Total Venta Mostrador',
-    nroTransaccion: 'CDNI-7781920',
     observaciones: 'Pago efectuado en mostrador con descuento Cuenta DNI.',
   },
   {
@@ -480,7 +485,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     idComprobantePedidoCliente: null,
     nroPedido: 'VENTA-DIRECTA-LOCAL',
     idComprobanteVentaCliente: null,
-    nroFactura: 'TICKET-00192',
     idCliente: 4,
     clienteNombre: 'El Sabor Casero',
     idMedioDePagoCliente: 1,
@@ -489,7 +493,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     horaEmision: '11:40',
     montoAbonado: 24500.00,
     concepto: 'Pago Contado Efectivo',
-    nroTransaccion: 'EF-CAJA-01',
     observaciones: 'Ingreso directo a caja de efectivo.',
   },
   {
@@ -498,7 +501,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     idComprobantePedidoCliente: null,
     nroPedido: 'VENTA-DIRECTA-LOCAL',
     idComprobanteVentaCliente: null,
-    nroFactura: 'TICKET-00195',
     idCliente: 6,
     clienteNombre: 'Cliente Anónimo Mostrador',
     idMedioDePagoCliente: 2,
@@ -507,7 +509,6 @@ export const INITIAL_COMPROBANTES_PAGO = [
     horaEmision: '13:10',
     montoAbonado: 18200.00,
     concepto: 'Pago POSNET Débito Visa',
-    nroTransaccion: 'POS-9812401',
     observaciones: 'Cobro con tarjeta de débito procesado en posnet.',
   },
 ];

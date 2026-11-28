@@ -1,5 +1,5 @@
 import { Box, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from '@mui/material';
-import { INITIAL_PRESUPUESTOS, INITIAL_COMPROBANTES_VENTA, CATALOGO_PRODUCTOS_VENTAS, DIAS_ENTREGA_SEMANAL, calcularEstadoMoroso } from './mockData';
+import { INITIAL_PRESUPUESTOS, INITIAL_COMPROBANTES_VENTA, CATALOGO_PRODUCTOS_VENTAS, MEDIOS_DE_PAGO, DIAS_ENTREGA_SEMANAL, calcularEstadoMoroso } from './mockData';
 import { ClienteMorosoAlert } from '../../components/ventas';
 import { BuscadorDocumento, CamposDocumento, ClienteDocumento, FormularioDocumento, ImporteDocumento, ProductosDocumento } from '../../components/ventas/DocumentoFormUI';
 
@@ -64,7 +64,7 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
             : 'Retiro en Local Comercial',
         })} />} />
     </CamposDocumento>
-    <CamposDocumento columns={(conEnvio ? 6 : 5) + (datos.tipoPedido === 'Semanal' ? 1 : 0)}>
+    <CamposDocumento columns={(conEnvio ? 7 : 6) + (datos.tipoPedido === 'Semanal' ? 1 : 0)}>
       {conEnvio ? (
         <>
           <TextField size="small" label="Localidad" disabled={sinBase} value={datos.localidadEntrega || ''} onChange={event => actualizarDireccion({ localidadEntrega: event.target.value })} />
@@ -77,6 +77,9 @@ export default function PedidoFormScreen({ datos, clientes, onChange, onCreateCl
         </Box>
       )}
       <TextField size="small" label="Teléfono" type="tel" disabled={sinBase} value={datos.telefonoPedido || ''} onChange={event => cambiar({ telefonoPedido: event.target.value })} />
+      <TextField select size="small" label="Medio de pago" disabled={sinBase} value={datos.idMedioDePagoCliente ?? ''} onChange={event => cambiar({ idMedioDePagoCliente: event.target.value, medioPago: MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(event.target.value))?.descripcion || '' })}>
+        {MEDIOS_DE_PAGO.map(medio => <MenuItem key={medio.idMedioDePagoCliente} value={medio.idMedioDePagoCliente}>{medio.descripcion}</MenuItem>)}
+      </TextField>
       <TextField size="small" label="Fecha de entrega" type="date" required disabled={sinBase} value={datos.fechaEntregaEstimada || ''} onChange={event => cambiar({ fechaEntregaEstimada: event.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: datos.fechaEmision } }} />
       <TextField size="small" label="Hora de entrega" type="time" required disabled={sinBase} value={datos.horaEntregaEstimada || ''} onChange={event => cambiar({ horaEntregaEstimada: event.target.value })} slotProps={{ inputLabel: { shrink: true } }} />
       {datos.tipoPedido === 'Semanal' && <TextField select size="small" label="Días de entrega" value={dias} disabled={sinBase} onChange={event => cambiar({ diaEntregaHabitual: event.target.value.join(', ') })} slotProps={{ select: { multiple: true, renderValue: seleccion => seleccion.join(', ') } }}>

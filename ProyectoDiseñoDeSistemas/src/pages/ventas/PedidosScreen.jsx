@@ -1,6 +1,6 @@
 import PedidoFormScreen from './PedidoFormScreen';
 import { emisionActual, validarProductos } from './documentoHelpers';
-import { nombreCatalogo, opciones } from '../administracion/catalogos';
+import { nombreCatalogo } from '../administracion/catalogos';
 import { useApp, useNombreEstado } from '../../context/AppContext';
 import { RecordIcon } from '../../components/shared/ModuleUI';
 import { useState, useMemo } from 'react';
@@ -17,22 +17,47 @@ import PriceCheckIcon from '@mui/icons-material/PriceCheck';
 import ChangeCircleIcon from '@mui/icons-material/ChangeCircle';
 import VolunteerActivismIcon from '@mui/icons-material/VolunteerActivism';
 
-import { INITIAL_PEDIDOS, INITIAL_CLIENTES, INITIAL_PRESUPUESTOS, MEDIOS_DE_PAGO, INITIAL_COMPROBANTES_VENTA, calcularEstadoMoroso } from './mockData';
+import { INITIAL_PRESUPUESTOS, MEDIOS_DE_PAGO } from './mockData';
+import { obtenerClientes, guardarClientes } from './clientesStore';
+import { obtenerPedidos, guardarPedidos } from './pedidosStore';
 import { DetalleItemsVentasTable, ComprobanteDocumentWrapper } from '../../components/ventas';
+
+let retornoPedido = null;
+function recuperarRetornoPedido() {
+  if (retornoPedido) return retornoPedido;
+  try {
+    const borrador = sessionStorage.getItem('pastafab_pedido_borrador');
+    const idCliente = sessionStorage.getItem('pastafab_cliente_para_pedido');
+    sessionStorage.removeItem('pastafab_pedido_borrador');
+    sessionStorage.removeItem('pastafab_cliente_para_pedido');
+    const cliente = idCliente ? obtenerClientes().find(c => c.idCliente === Number(idCliente)) : null;
+    retornoPedido = { borrador: borrador ? JSON.parse(borrador) : null, cliente };
+  } catch {
+    retornoPedido = { borrador: null, cliente: null };
+  }
+  return retornoPedido;
+}
 
 export const PedidosScreen = () => {
   const nombreEstado = useNombreEstado();
-  const { catalogos } = useApp();
+  const { catalogos, navigate } = useApp();
+  const regreso = useMemo(() => recuperarRetornoPedido(), []);
   const vendedores = catalogos.empleados.filter(e => e.area === 'Ventas');
-  const vendedorInicial = opciones(vendedores)[0];
-  const [pedidos, setPedidos] = useState(INITIAL_PEDIDOS);
-  const [clientesList, setClientesList] = useState(INITIAL_CLIENTES);
+  const vendedorInicial = { id: 101, nombre: 'Juan Borlini' };
+  const [pedidos, setPedidos] = useState(() => obtenerPedidos().map(pedido => ({ ...pedido, items: pedido.items.map(item => ({ ...item })) })));
+
+  const actualizarPedidos = actualizador => setPedidos(prev => {
+    const siguiente = typeof actualizador === 'function' ? actualizador(prev) : actualizador;
+    guardarPedidos(siguiente);
+    return siguiente;
+  });
+  const [clientesList, setClientesList] = useState(() => obtenerClientes().map(cliente => ({ ...cliente })));
   const [searchTerm, setSearchTerm] = useState('');
   const [tipoFilter, setTipoFilter] = useState('TODOS');
   const [estadoFilter, setEstadoFilter] = useState('TODOS');
 
   // Modales
-  const [openForm, setOpenForm] = useState(false);
+  const [openForm, setOpenForm] = useState(Boolean(regreso.borrador || regreso.cliente));
   const [formError, setFormError] = useState('');
   const [openDetail, setOpenDetail] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
@@ -52,18 +77,20 @@ export const PedidosScreen = () => {
     idPresupuestoCliente: '',
     idCliente: 1,
     tipoPedido: 'Minorista',
-    diaEntregaHabitual: 'Lunes',
+    diaEntregaHabitual: '',
     domicilioEntrega: 'Retiro en Local Comercial',
-    telefonoPedido: '(02392) 43-9901',
+    conEnvio: false,
+    telefonoPedido: '',
     fechaEmision: '2026-09-24',
     fechaEntregaEstimada: '2026-09-25',
     horaEntregaEstimada: '12:00',
     idEmpleado: vendedorInicial?.id ?? '',
     vendedor: vendedorInicial?.nombre ?? '',
+    idMedioDePagoCliente: 1,
+    medioPago: 'Efectivo',
     estadoPedido: 'Pendiente',
     señaExigida: 0,
     señaPagada: 0,
-    estadoPago: 'Pendiente',
     esCanje: false,
     esDonacion: false,
     descuentoAplicado: 0,
@@ -71,6 +98,17 @@ export const PedidosScreen = () => {
     items: [
       { idDetallePedidoCliente: 1, idProductoCompuesto: 101, productoNombre: 'Sorrentinos Jamón y Queso (Caja 1kg)', cantidad: 2, precioUnitario: 4500, subtotal: 9000 },
     ],
+    ...(regreso.borrador || {}),
+    ...(regreso.cliente ? {
+      idCliente: regreso.cliente.idCliente,
+      telefonoPedido: regreso.cliente.telefono || '',
+      calleEntrega: regreso.cliente.calle || '',
+      alturaEntrega: regreso.cliente.altura || '',
+      localidadEntrega: regreso.cliente.localidad || '',
+      domicilioEntrega: regreso.borrador?.conEnvio && regreso.cliente.calle
+        ? `${regreso.cliente.calle} ${regreso.cliente.altura || ''}, ${regreso.cliente.localidad || ''}`.trim()
+        : 'Retiro en Local Comercial',
+    } : {}),
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -96,25 +134,25 @@ export const PedidosScreen = () => {
       subtotal: item.subtotal,
     }));
 
-    let tipoPedidoMapped = 'Mayorista';
-    if (presupuesto.tipoPedido.toLowerCase().includes('semanal')) {
-      tipoPedidoMapped = 'Semanal';
-    }
+    const esSemanal = presupuesto.tipoPedido.toLowerCase().includes('semanal');
+    const tipoPedidoMapped = esSemanal ? 'Semanal' : 'Mayorista';
+    const origenPedido = esSemanal ? 'Semanal' : 'Evento (Mayorista)';
 
     setFormData((prev) => ({
       ...prev,
       idPresupuestoCliente: presupuesto.idPresupuestoCliente,
       idCliente: presupuesto.idCliente,
       tipoPedido: tipoPedidoMapped,
-      telefonoPedido: clienteObj?.telefono || prev.telefonoPedido,
+      diaEntregaHabitual: esSemanal ? prev.diaEntregaHabitual || 'Lunes' : '',
+      telefonoPedido: clienteObj?.telefono || '',
       calleEntrega: clienteObj?.calle || prev.calleEntrega,
       alturaEntrega: clienteObj?.altura || prev.alturaEntrega,
       localidadEntrega: clienteObj?.localidad || prev.localidadEntrega,
+      conEnvio: Boolean(clienteObj?.calle),
       descuentoAplicado: 10,
       señaExigida: presupuesto.adelanto50Requerido || 0,
       señaPagada: presupuesto.adelanto50Requerido || 0,
-      estadoPago: presupuesto.adelanto50Requerido > 0 ? 'Seña 50% Pagada' : 'Pendiente',
-      observaciones: `Generado a partir del Presupuesto ${presupuesto.nroPresupuesto} (${presupuesto.tipoPedido}). ${presupuesto.observaciones || ''}`,
+      observaciones: `Generado a partir del Presupuesto ${presupuesto.nroPresupuesto} - Pedido ${origenPedido} (${presupuesto.tipoPedido}). ${presupuesto.observaciones || ''}`,
       items: mappedItems,
     }));
   };
@@ -131,8 +169,9 @@ export const PedidosScreen = () => {
         tipoFilter === 'TODOS' ||
         (tipoFilter === 'CANJE' && item.esCanje) ||
         (tipoFilter === 'DONACION' && item.esDonacion) ||
-        (tipoFilter === 'EVENTO' && item.tipoPedido.includes('Evento')) ||
-        (tipoFilter === 'SEMANAL' && item.tipoPedido.includes('Semanal'));
+        (tipoFilter === 'MAYORISTA' && item.tipoPedido === 'Mayorista') ||
+        (tipoFilter === 'MINORISTA' && item.tipoPedido === 'Minorista') ||
+        (tipoFilter === 'SEMANAL' && item.tipoPedido === 'Semanal');
 
       const matchEstado =
         estadoFilter === 'TODOS' || item.estadoPedido.toUpperCase() === estadoFilter.toUpperCase();
@@ -142,16 +181,18 @@ export const PedidosScreen = () => {
   }, [pedidos, searchTerm, tipoFilter, estadoFilter]);
 
   // Cálculos de Totales del Formulario
+  const esSinCargo = formData.esCanje || formData.esDonacion || formData.tipoPedido === 'Donación';
+
   const subtotalForm = useMemo(() => {
-    if (formData.esCanje || formData.esDonacion) return 0;
+    if (esSinCargo) return 0;
     return (formData.items || []).reduce((acc, curr) => acc + (curr.subtotal || 0), 0);
-  }, [formData.items, formData.esCanje, formData.esDonacion]);
+  }, [formData.items, esSinCargo]);
 
   const totalForm = useMemo(() => {
-    if (formData.esCanje || formData.esDonacion) return 0;
+    if (esSinCargo) return 0;
     const desc = (subtotalForm * (formData.descuentoAplicado || 0)) / 100;
     return subtotalForm - desc;
-  }, [subtotalForm, formData.descuentoAplicado, formData.esCanje, formData.esDonacion]);
+  }, [subtotalForm, formData.descuentoAplicado, esSinCargo]);
 
   // Handlers
   const handleOpenNewForm = (tipoEspecial = 'REGULAR') => {
@@ -187,10 +228,21 @@ export const PedidosScreen = () => {
     setOpenForm(true);
   };
 
+  const handleIrAClientes = () => {
+    retornoPedido = null;
+    try {
+      sessionStorage.setItem('pastafab_pedido_borrador', JSON.stringify(formData));
+      sessionStorage.setItem('pastafab_clientes_desde_pedido', '1');
+    } catch {
+      // El borrador es opcional si el almacenamiento no está disponible.
+    }
+    navigate('clientes');
+  };
+
   const handleOpenEditForm = (item) => {
     setIsEditing(true);
     setSelectedPedido(item);
-    setFormData({ ...item, items: item.items.map(i => ({ ...i })), descuentoAplicado: item.esCanje || item.esDonacion ? 100 : ['Mayorista', 'Semanal'].includes(item.tipoPedido) ? 10 : item.descuentoAplicado || 0 });
+    setFormData({ ...item, conEnvio: item.conEnvio ?? Boolean(item.domicilioEntrega && item.domicilioEntrega !== 'Retiro en Local Comercial'), items: item.items.map(i => ({ ...i })), descuentoAplicado: item.esCanje || item.esDonacion || item.tipoPedido === 'Donación' ? 100 : ['Mayorista', 'Semanal'].includes(item.tipoPedido) ? 10 : item.descuentoAplicado || 0 });
     setFormError('');
     setOpenForm(true);
   };
@@ -215,7 +267,11 @@ export const PedidosScreen = () => {
     const cliente = { ...datos, idCliente: Math.max(0, ...clientesList.map(c => c.idCliente)) + 1,
       estado: 'Activo', aceptaCredito: false, limiteCredito: 0, creditoUsado: 0,
       calle: '', altura: '', localidad: '', provincia: '' };
-    setClientesList(prev => [...prev, cliente]);
+    setClientesList(prev => {
+      const siguiente = [...prev, cliente];
+      guardarClientes(siguiente);
+      return siguiente;
+    });
     setFormData(prev => ({ ...prev, idCliente: cliente.idCliente, tipoIva: cliente.tipoIva,
       telefonoPedido: cliente.telefono || '' }));
     setFormError('');
@@ -225,7 +281,7 @@ export const PedidosScreen = () => {
     const clienteObj = clientesList.find((c) => c.idCliente === formData.idCliente);
     const minimo = ['Mayorista', 'Semanal'].includes(formData.tipoPedido) ? 10 : 1;
     if (!clienteObj || !validarProductos(formData.items, minimo) || !formData.idEmpleado) {
-      setFormError(`Seleccioná un cliente, un vendedor y productos con cantidad mínima de ${minimo}.`);
+      setFormError(`Seleccioná un cliente y productos con cantidad mínima de ${minimo}.`);
       return;
     }
     if (!formData.fechaEntregaEstimada || formData.fechaEntregaEstimada < formData.fechaEmision || !formData.horaEntregaEstimada || formData.tipoPedido === 'Semanal' && !formData.diaEntregaHabitual) {
@@ -233,43 +289,38 @@ export const PedidosScreen = () => {
       return;
     }
 
-    const morosidadCalculada = calcularEstadoMoroso(clienteObj, INITIAL_COMPROBANTES_VENTA);
-    // Regla TP: Bloqueo de cliente moroso para ventas a crédito
-    if (morosidadCalculada.esMoroso && formData.estadoPago.includes('Cuenta Corriente')) {
-      alert(`¡VENTA A CRÉDITO BLOQUEADA! El cliente ${clienteObj?.razonSocial} ha sido detectado como MOROSO (${morosidadCalculada.razon}). Solo se permite pago de contado o en efectivo.`);
-      return;
-    }
-
     const payload = {
       ...formData,
       clienteNombre: clienteObj ? clienteObj.razonSocial : 'Cliente General',
+      medioPago: MEDIOS_DE_PAGO.find(m => m.idMedioDePagoCliente === Number(formData.idMedioDePagoCliente))?.descripcion || formData.medioPago || 'Efectivo',
       subtotal: subtotalForm,
       total: totalForm,
-      señaExigida: formData.tipoPedido === 'Mayorista' ? totalForm * 0.5 : 0,
-      estadoPago: (formData.esCanje || formData.esDonacion) ? 'Canje / Donación $0' : formData.estadoPago,
+      señaExigida: esSinCargo
+        ? 0
+        : formData.tipoPedido === 'Mayorista'
+          ? totalForm * 0.5
+          : formData.señaExigida || 0,
     };
 
     if (isEditing) {
-      setPedidos((prev) =>
+      actualizarPedidos((prev) =>
         prev.map((p) => (p.idComprobantePedidoCliente === selectedPedido.idComprobantePedidoCliente ? { ...payload, idComprobantePedidoCliente: selectedPedido.idComprobantePedidoCliente } : p))
       );
     } else {
       const newId = pedidos.length > 0 ? Math.max(...pedidos.map((p) => p.idComprobantePedidoCliente)) + 1 : 1;
-      setPedidos((prev) => [...prev, { ...payload, idComprobantePedidoCliente: newId }]);
+      actualizarPedidos((prev) => [...prev, { ...payload, idComprobantePedidoCliente: newId }]);
     }
     setOpenForm(false);
   };
 
   const handleRegistrarPagoConfirm = () => {
-    setPedidos((prev) =>
+    actualizarPedidos((prev) =>
       prev.map((p) => {
         if (p.idComprobantePedidoCliente === selectedPedido.idComprobantePedidoCliente) {
           const nuevaSeña = p.señaPagada + parseFloat(montoPago || 0);
-          const nuevoEstadoPago = nuevaSeña >= p.total ? 'Saldado 100%' : `Seña $${nuevaSeña} Pagada`;
           return {
             ...p,
             señaPagada: nuevaSeña,
-            estadoPago: nuevoEstadoPago,
           };
         }
         return p;
@@ -279,7 +330,7 @@ export const PedidosScreen = () => {
   };
 
   const handleDeleteConfirm = () => {
-    setPedidos((prev) => prev.filter((p) => p.idComprobantePedidoCliente !== selectedPedido.idComprobantePedidoCliente));
+    actualizarPedidos((prev) => prev.filter((p) => p.idComprobantePedidoCliente !== selectedPedido.idComprobantePedidoCliente));
     setOpenDelete(false);
   };
 
@@ -298,7 +349,7 @@ export const PedidosScreen = () => {
     }
   };
 
-  if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente}
+  if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError} isEditing={isEditing} subtotal={subtotalForm} total={totalForm} onSelectPresupuesto={handleSelectPresupuesto} />;
 
   return (
@@ -353,8 +404,9 @@ export const PedidosScreen = () => {
               <InputLabel>Tipo de Pedido</InputLabel>
               <Select value={tipoFilter} label="Tipo de Pedido" onChange={(e) => setTipoFilter(e.target.value)}>
                 <MenuItem value="TODOS">Todos los Tipos</MenuItem>
-                <MenuItem value="SEMANAL">Semanales / Mayoristas</MenuItem>
-                <MenuItem value="EVENTO">Eventos Especiales (48hs)</MenuItem>
+                <MenuItem value="MAYORISTA">Mayoristas (Eventos)</MenuItem>
+                <MenuItem value="MINORISTA">Minoristas</MenuItem>
+                <MenuItem value="SEMANAL">Semanales (Mayoristas)</MenuItem>
                 <MenuItem value="CANJE">Canje por Mal Estado ($0)</MenuItem>
                 <MenuItem value="DONACION">Donaciones ($0)</MenuItem>
               </Select>
@@ -386,7 +438,6 @@ export const PedidosScreen = () => {
               <TableCell sx={{ fontWeight: 700 }}>Domicilio Entrega</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Fecha Entrega</TableCell>
               <TableCell align="right" sx={{ fontWeight: 700 }}>Total ($)</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Estado Pago</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Estado Pedido</TableCell>
               <TableCell align="center" sx={{ fontWeight: 700 }}>Acciones</TableCell>
             </TableRow>
@@ -394,7 +445,7 @@ export const PedidosScreen = () => {
           <TableBody>
             {filteredPedidos.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                <TableCell colSpan={8} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                   No se encontraron pedidos registrados.
                 </TableCell>
               </TableRow>
@@ -412,9 +463,6 @@ export const PedidosScreen = () => {
                   <TableCell>{pedido.fechaEntregaEstimada} {pedido.horaEntregaEstimada ? `(${pedido.horaEntregaEstimada}hs)` : ''}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 800, color: pedido.total === 0 ? 'text.secondary' : '#009246' }}>
                     ${pedido.total.toLocaleString()}
-                  </TableCell>
-                  <TableCell>
-                    <Chip label={pedido.estadoPago} variant="outlined" size="small" color={pedido.estadoPago.includes('Saldado') ? 'success' : 'default'} />
                   </TableCell>
                   <TableCell>{getStatusChip(pedido.estadoPedido)}</TableCell>
                   <TableCell align="center">
@@ -512,17 +560,13 @@ export const PedidosScreen = () => {
               }
               footerGrid={
                 <Grid container spacing={0}>
-                  <Grid item xs={12} sm={4} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
+                  <Grid item xs={12} sm={6} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>FECHA DE DESPACHO:</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedPedido.fechaEntregaEstimada || '-'}</Typography>
                   </Grid>
-                  <Grid item xs={12} sm={4} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
+                  <Grid item xs={12} sm={6} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>VENDEDOR:</Typography>
                     <Typography variant="body2">{nombreCatalogo(vendedores, selectedPedido.idEmpleado) || selectedPedido.vendedor || 'Atención en Mostrador'}</Typography>
-                  </Grid>
-                  <Grid item xs={12} sm={4} sx={{ p: 1.5, borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>FORMA DE PAGO:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{selectedPedido.estadoPago}</Typography>
                   </Grid>
                 </Grid>
               }

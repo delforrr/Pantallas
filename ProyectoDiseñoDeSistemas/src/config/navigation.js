@@ -50,6 +50,7 @@ export const PAGE_LABELS = {
   comprobantes_venta: "Comprobantes de Venta",
   comprobantes_pago: "Comprobantes de Pago",
   cierre_caja: "Cierre de Caja",
+  config_medios_pago: "Configuración de Medios de Pago",
 
   // Producción
   orden_produccion: "Orden de Producción",
@@ -153,6 +154,11 @@ export const ADMIN_NAV = [
     label: "Configuración",
     icon: AdminPanelSettingsIcon,
     children: [
+      {
+        id: "config_medios_pago",
+        label: "Medios de Pago",
+        icon: PaymentIcon,
+      },
       { id: "admin_estados", label: PAGE_LABELS.admin_estados, icon: RuleIcon },
       { id: "admin_iva", label: PAGE_LABELS.admin_iva, icon: PercentIcon },
       {

@@ -26,15 +26,16 @@ export const DetalleItemsVentasTable = ({
   onChangeItems,
   readOnly = false,
   esCanjeOReclamo = false,
+  cantidadMinima = 1,
 }) => {
   const handleAddItem = () => {
     const defaultProduct = CATALOGO_PRODUCTOS_VENTAS[0];
     const newItem = {
       idProductoCompuesto: defaultProduct.idProductoCompuesto,
       productoNombre: defaultProduct.nombre,
-      cantidad: 1,
+      cantidad: cantidadMinima,
       precioUnitario: esCanjeOReclamo ? 0 : defaultProduct.precioUnitario,
-      subtotal: esCanjeOReclamo ? 0 : defaultProduct.precioUnitario,
+      subtotal: esCanjeOReclamo ? 0 : cantidadMinima * defaultProduct.precioUnitario,
     };
     onChangeItems([...items, newItem]);
   };
@@ -59,7 +60,7 @@ export const DetalleItemsVentasTable = ({
   };
 
   const handleQuantityChange = (index, val) => {
-    const cant = Math.max(1, parseInt(val, 10) || 1);
+    const cant = Math.max(cantidadMinima, parseInt(val, 10) || cantidadMinima);
     const updated = [...items];
     const precio = esCanjeOReclamo ? 0 : updated[index].precioUnitario;
     updated[index] = {
@@ -108,7 +109,9 @@ export const DetalleItemsVentasTable = ({
           <TableHead sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#f8f9fa' }}>
             <TableRow>
               <TableCell sx={{ fontWeight: 700 }}>Producto / Presentación</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, width: '110px' }}>Cantidad</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, width: '110px' }}>
+                Cantidad{cantidadMinima > 1 ? ` (mín. ${cantidadMinima})` : ''}
+              </TableCell>
               <TableCell align="right" sx={{ fontWeight: 700, width: '140px' }}>Precio Unit. ($)</TableCell>
               <TableCell align="right" sx={{ fontWeight: 700, width: '140px' }}>Subtotal ($)</TableCell>
               {!readOnly && <TableCell align="center" sx={{ width: '60px' }} />}
@@ -148,7 +151,7 @@ export const DetalleItemsVentasTable = ({
                         size="small"
                         value={row.cantidad}
                         onChange={(e) => handleQuantityChange(index, e.target.value)}
-                        slotProps={{ htmlInput: { min: 1, style: { textAlign: 'center' } } }}
+                        slotProps={{ htmlInput: { min: cantidadMinima, style: { textAlign: 'center' } } }}
                       />
                     )}
                   </TableCell>
@@ -208,6 +211,7 @@ DetalleItemsVentasTable.propTypes = {
   onChangeItems: PropTypes.func,
   readOnly: PropTypes.bool,
   esCanjeOReclamo: PropTypes.bool,
+  cantidadMinima: PropTypes.number,
 };
 
 export default DetalleItemsVentasTable;

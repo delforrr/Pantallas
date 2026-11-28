@@ -13,12 +13,20 @@ import CloseIcon from '@mui/icons-material/Close';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import PrintIcon from '@mui/icons-material/Print';
 
-import { INITIAL_COMPROBANTES_VENTA, INITIAL_CLIENTES, INITIAL_PEDIDOS, MEDIOS_DE_PAGO } from './mockData';
+import { INITIAL_CLIENTES, MEDIOS_DE_PAGO } from './mockData';
+import { obtenerPedidos } from './pedidosStore';
+import { obtenerComprobantesVenta, guardarComprobantesVenta } from './comprobantesVentaStore';
 import { ComprobanteDocumentWrapper, DetalleItemsVentasTable } from '../../components/ventas';
 
 export const ComprobantesVentaScreen = () => {
   const nombreEstado = useNombreEstado();
-  const [comprobantes, setComprobantes] = useState(INITIAL_COMPROBANTES_VENTA);
+  const [comprobantes, setComprobantes] = useState(() => obtenerComprobantesVenta().map(comprobante => ({ ...comprobante })));
+
+  const actualizarComprobantes = actualizador => setComprobantes(prev => {
+    const siguiente = typeof actualizador === 'function' ? actualizador(prev) : actualizador;
+    guardarComprobantesVenta(siguiente);
+    return siguiente;
+  });
   const [clientesList, setClientesList] = useState(INITIAL_CLIENTES);
   const [searchTerm, setSearchTerm] = useState('');
   const [tipoFilter, setTipoFilter] = useState('TODOS');
@@ -41,8 +49,8 @@ export const ComprobantesVentaScreen = () => {
     fechaEmision: '2026-09-24',
     horaEmision: '10:00',
     tipoIva: 'Responsable Inscripto',
-    total: 220000,
-    condicionPago: 'Cuenta Corriente (30 días)',
+    items: [],
+    medioPago: '',
     estado: 'Pendiente de Cobro',
   };
 
@@ -68,7 +76,7 @@ export const ComprobantesVentaScreen = () => {
     const nextNum = comprobantes.length + 102;
     const generatedNro = `FAC-A-0001-00000${nextNum}`;
     setFormError('');
-    setFormData({ ...initialFormState, ...emisionActual(), nroComprobante: generatedNro, idCliente: '', idComprobantePedidoCliente: '', total: 0, medioPago: MEDIOS_DE_PAGO[0]?.descripcion || '' });
+    setFormData({ ...initialFormState, ...emisionActual(), nroComprobante: generatedNro, idCliente: '', idComprobantePedidoCliente: '', items: [], medioPago: '' });
     setOpenForm(true);
   };
 
@@ -94,17 +102,19 @@ export const ComprobantesVentaScreen = () => {
 
   const handleSave = () => {
     const clienteObj = clientesList.find((c) => c.idCliente === formData.idCliente);
-    const pedidoObj = INITIAL_PEDIDOS.find((p) => p.idComprobantePedidoCliente === formData.idComprobantePedidoCliente);
-    if (!clienteObj || !Number.isFinite(Number(formData.total)) || Number(formData.total) <= 0 || !MEDIOS_DE_PAGO.some(m => m.descripcion === formData.medioPago)) {
-      setFormError('Seleccioná un cliente, un medio de pago y un importe mayor a cero.');
+    const pedidoObj = obtenerPedidos().find((p) => p.idComprobantePedidoCliente === formData.idComprobantePedidoCliente);
+    if (!clienteObj || !pedidoObj || pedidoObj.idCliente !== formData.idCliente) {
+      setFormError('Seleccioná un cliente y el pedido correspondiente.');
       return;
     }
-    if (formData.idComprobantePedidoCliente && (!pedidoObj || pedidoObj.idCliente !== formData.idCliente)) {
-      setFormError('El pedido debe corresponder al cliente seleccionado.');
+    const items = formData.items || [];
+    const bruto = items.reduce((suma, item) => suma + (Number(item.subtotal) || Number(item.cantidad) * Number(item.precioUnitario)), 0);
+    const totalVal = bruto * (1 - (Number(pedidoObj.descuentoAplicado) || 0) / 100);
+    if (items.length === 0 || totalVal <= 0 || !MEDIOS_DE_PAGO.some(m => m.descripcion === pedidoObj.medioPago)) {
+      setFormError('El comprobante debe tener productos y un medio de pago válido.');
       return;
     }
 
-    const totalVal = parseFloat(formData.total) || 0;
     const neto = totalVal / 1.21;
     const iva = totalVal - neto;
 
@@ -112,19 +122,21 @@ export const ComprobantesVentaScreen = () => {
       ...formData,
       clienteNombre: clienteObj ? clienteObj.razonSocial : 'Cliente General',
       cuitCliente: clienteObj ? clienteObj.cuit : '30-00000000-0',
-      nroPedido: pedidoObj ? pedidoObj.nroPedido : 'VENTA-DIRECTA',
+      nroPedido: pedidoObj.nroPedido,
+      medioPago: pedidoObj.medioPago,
+      items: items.map(item => ({ ...item })),
       importeNeto: parseFloat(neto.toFixed(2)),
       importeIva: parseFloat(iva.toFixed(2)),
       total: totalVal,
     };
 
     const newId = comprobantes.length > 0 ? Math.max(...comprobantes.map((c) => c.idComprobanteVentaCliente)) + 1 : 1;
-    setComprobantes((prev) => [...prev, { ...payload, idComprobanteVentaCliente: newId }]);
+    actualizarComprobantes((prev) => [...prev, { ...payload, idComprobanteVentaCliente: newId }]);
     setOpenForm(false);
   };
 
   const handleDeleteConfirm = () => {
-    setComprobantes((prev) => prev.filter((c) => c.idComprobanteVentaCliente !== selectedComprobante.idComprobanteVentaCliente));
+    actualizarComprobantes((prev) => prev.filter((c) => c.idComprobanteVentaCliente !== selectedComprobante.idComprobanteVentaCliente));
     setOpenDelete(false);
   };
 
@@ -222,7 +234,7 @@ export const ComprobantesVentaScreen = () => {
               <TableCell sx={{ fontWeight: 700 }}>Pedido Asociado</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Fecha Emisión</TableCell>
               <TableCell align="right" sx={{ fontWeight: 700 }}>Total ($)</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Condición Pago</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Medio de Pago</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Estado</TableCell>
               <TableCell align="center" sx={{ fontWeight: 700 }}>Acciones</TableCell>
             </TableRow>
@@ -248,7 +260,7 @@ export const ComprobantesVentaScreen = () => {
                   <TableCell align="right" sx={{ fontWeight: 800, color: '#009246' }}>
                     ${item.total.toLocaleString()}
                   </TableCell>
-                  <TableCell><Typography variant="body2">{item.condicionPago}</Typography></TableCell>
+                  <TableCell><Chip label={item.medioPago} color="info" size="small" variant="outlined" /></TableCell>
                   <TableCell>
                     <Chip label={item.estado === 'Pendiente de Cobro' ? 'Pendiente' : nombreEstado(item.estado)} color={item.estado.includes('Pagada') ? 'success' : 'warning'} size="small" />
                   </TableCell>
@@ -311,8 +323,8 @@ export const ComprobantesVentaScreen = () => {
               footerGrid={
                 <Grid container spacing={0}>
                   <Grid item xs={12} sm={6} sx={{ p: 1.5, borderRight: '1px solid rgba(128,128,128,0.3)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>CONDICIÓN DE PAGO:</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedComprobante.condicionPago}</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>MEDIO DE PAGO:</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedComprobante.medioPago}</Typography>
                   </Grid>
                   <Grid item xs={12} sm={6} sx={{ p: 1.5, borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>ESTADO FISCAL:</Typography>
