@@ -1,4 +1,5 @@
 import FormPage from '../../components/shared/FormPage';
+import SelectorProductoReceta from '../../components/produccion/SelectorProductoReceta';
 import { useState, useMemo } from 'react';
 import { FormSection, RecordIcon } from "../../components/shared/ModuleUI";
 import {
@@ -33,14 +34,9 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import NotesIcon from '@mui/icons-material/Notes';
 
-import {
-  RECETAS_INICIALES,
-  PRODUCTOS_FABRICABLES,
-} from './mockData';
+import { RECETAS_INICIALES } from './mockData';
 
 const CATEGORIAS = ['Todas', 'Pastas Rellenas', 'Pastas Simples'];
-const TIPOS_CON_PRODUCTOS = [...new Set(PRODUCTOS_FABRICABLES.map(producto => producto.categoria))]
-  .map(categoria => ({ idTipoDeProducto: categoria, tipoProducto: categoria }));
 
 export const RecetasScreen = () => {
   const [recetas, setRecetas] = useState(RECETAS_INICIALES);
@@ -213,53 +209,16 @@ export const RecetasScreen = () => {
       >
         <FormSection number={1} title="Producto y rendimiento">
           <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 5 }}   >
-              <TextField
-                fullWidth
-                select
-                size="small"
-                label="Clasificación de receta"
-                value={formState.categoria}
-                onChange={(event) => setFormState(prev => ({
-                  ...prev,
-                  categoria: event.target.value,
-                  nombreProducto: '',
-                  codigoProducto: '',
-                }))}
-              >
-                {TIPOS_CON_PRODUCTOS.map(tipo => (
-                  <MenuItem key={tipo.idTipoDeProducto} value={tipo.tipoProducto}>
-                    {tipo.tipoProducto}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 5 }}   >
-              <TextField
-                fullWidth
-                select
-                size="small"
-                label="Producto"
+            <Grid size={{ xs: 12 }}>
+              <SelectorProductoReceta
                 value={formState.codigoProducto}
-                required
-                autoFocus
-                onChange={(event) => {
-                  const producto = PRODUCTOS_FABRICABLES.find(item => item.codigo === event.target.value);
-                  setFormState(prev => ({
-                    ...prev,
-                    nombreProducto: producto?.nombre || '',
-                    codigoProducto: producto?.codigo || '',
-                  }));
-                }}
-              >
-                {PRODUCTOS_FABRICABLES
-                  .filter(producto => producto.categoria === formState.categoria)
-                  .map(producto => (
-                    <MenuItem key={producto.codigo} value={producto.codigo}>
-                      {producto.nombre}
-                    </MenuItem>
-                  ))}
-              </TextField>
+                onChange={producto => setFormState(prev => ({
+                  ...prev,
+                  nombreProducto: producto?.nombre || '',
+                  codigoProducto: producto?.codigo || '',
+                  categoria: producto?.categoria || '',
+                }))}
+              />
             </Grid>
             <Grid size={{ xs: 6, sm: 2 }}   >
               <TextField
