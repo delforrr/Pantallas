@@ -124,7 +124,7 @@ export const MateriaPrimaScreen = () => {
       unidad: '',
       stockActual: '',
       stockMinimo: '',
-      estado: '',
+      estado: 'Activo',
       descripcion: '',
     });
     setModalOpen(true);
@@ -149,8 +149,8 @@ export const MateriaPrimaScreen = () => {
 
   // Guardar alta o modificación
   const handleSave = () => {
-    if (!formState.estado || ![formState.stockActual, formState.stockMinimo].every(valor => String(valor).trim() !== '' && Number.isFinite(Number(valor)) && Number(valor) >= 0)) {
-      setSnackbar({ open: true, message: 'Completá el estado y las cantidades de stock con valores mayores o iguales a cero.', severity: 'error' });
+    if (![formState.stockActual, formState.stockMinimo].every(valor => String(valor).trim() !== '' && Number.isFinite(Number(valor)) && Number(valor) >= 0)) {
+      setSnackbar({ open: true, message: 'Completá las cantidades de stock con valores mayores o iguales a cero.', severity: 'error' });
       return;
     }
     if (!formState.unidad || !formState.tipo) {
@@ -228,7 +228,7 @@ export const MateriaPrimaScreen = () => {
         </>}>
 <FormBlock>
           <Grid container spacing={2}>
-            {editingMP && <Grid size={{ xs: 12, sm: 4 }}   >
+            {editingMP && <Grid size={{ xs: 12 }}>
               <TextField
                 label="Código"
                 fullWidth
@@ -238,34 +238,12 @@ export const MateriaPrimaScreen = () => {
                 helperText="Asignado automáticamente"
               />
             </Grid>}
-            <Grid size={{ xs: 12, sm: editingMP ? 5 : 9 }}   >
-              <TextField
-                label="Nombre de la Materia Prima"
-                fullWidth
-                size="small"
-                value={formState.nombre}
-                onChange={(e) => setFormState({ ...formState, nombre: e.target.value })}
-                placeholder="Ej. Harina de Trigo 0000 Especial"
-                required
-                autoFocus
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 3 }}   >
-              <TextField
-                label="Marca Comercial"
-                fullWidth
-                size="small"
-                value={formState.marca}
-                onChange={(e) => setFormState({ ...formState, marca: e.target.value })}
-                placeholder="Ej. Molino Cañuelas"
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6 }}   >
+            <Grid size={{ xs: 12, sm: 4 }}   >
               <TextField
                 select
-                label="Categoría / Tipo"
+                required
+                autoFocus
+                label="Tipo de materia prima"
                 fullWidth
                 size="small"
                 value={formState.tipo}
@@ -278,7 +256,29 @@ export const MateriaPrimaScreen = () => {
                 ))}
               </TextField>
             </Grid>
+            <Grid size={{ xs: 12, sm: 8 }}   >
+              <TextField
+                label="Nombre de la Materia Prima"
+                fullWidth
+                size="small"
+                disabled={!formState.tipo}
+                value={formState.nombre}
+                onChange={(e) => setFormState({ ...formState, nombre: e.target.value })}
+                placeholder="Ej. Harina de Trigo 0000 Especial"
+                required
+              />
+            </Grid>
 
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                label="Marca Comercial"
+                fullWidth
+                size="small"
+                value={formState.marca}
+                onChange={(e) => setFormState({ ...formState, marca: e.target.value })}
+                placeholder="Ej. Molino Cañuelas"
+              />
+            </Grid>
             <Grid size={{ xs: 12, sm: 6 }}   >
               <TextField
                 select
@@ -320,19 +320,7 @@ export const MateriaPrimaScreen = () => {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6 }}   >
-              <TextField
-                select
-                label="Estado"
-                fullWidth
-                size="small"
-                value={formState.estado}
-                onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
-              >
-                <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
-                <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
-              </TextField>
-            </Grid>
+
 
           </Grid>
         </FormBlock>
