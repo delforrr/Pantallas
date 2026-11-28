@@ -1,6 +1,7 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { nombreCatalogo, opciones } from '../administracion/catalogos';
 import { useNombreEstado } from '../../context/AppContext';
-import { FormDialog, FormSection, RecordIcon } from '../../components/shared/ModuleUI';
+import { FormSection, RecordIcon } from "../../components/shared/ModuleUI";
 import { useState, useMemo } from 'react';
 import {
   Box,
@@ -349,6 +350,260 @@ export const ProductosCompuestosScreen = () => {
     return RECETAS_INICIALES.find((r) => r.id === recetaModalProducto.recetaId) || null;
   }, [recetaModalProducto]);
 
+  const formNotification = (<Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: '100%', borderRadius: '10px' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>);
+  if (modalOpen) return (<><FormPage
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingProducto ? `Editar ${editingProducto.nombre}` : 'Nuevo producto'}
+        maxWidth="md"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSave();
+        }}
+        action={editingProducto ? 'Guardar cambios' : 'Crear producto'}
+      >
+        <FormSection number={1} title="Identificación del producto">
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                select
+                label="Tipo de producto"
+                fullWidth
+                size="small"
+                value={formState.idTipoDeProducto}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setFormState({
+                    ...formState,
+                    idTipoDeProducto: val,
+                    idSubTipoProducto: '',
+                  });
+                }}
+              >
+                {TIPOS_PRODUCTO.map((tp) => (
+                  <MenuItem key={tp.idTipoDeProducto} value={tp.idTipoDeProducto}>
+                    {tp.tipoProducto}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField select label="Subtipo de producto" fullWidth size="small" required
+                value={formState.idSubTipoProducto}
+                onChange={e => setFormState({ ...formState, idSubTipoProducto: Number(e.target.value) })}>
+                {SUBTIPOS_PRODUCTO.filter(sub => sub.idTipoDeProducto === formState.idTipoDeProducto).map(sub => (
+                  <MenuItem key={sub.idSubTipoProducto} value={sub.idSubTipoProducto}>{sub.subTipoProducto}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField label="Producto (variedad)" fullWidth size="small" required
+                value={formState.variedad}
+                onChange={e => setFormState({ ...formState, variedad: e.target.value })}
+                placeholder="Ej. Al huevo" />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                select
+                label="Unidad"
+                fullWidth
+                size="small"
+                value={formState.idUnidad}
+                onChange={(e) => {
+                  setFormState({ ...formState, idUnidad: Number(e.target.value) });
+                }}
+              >
+                {opciones(unidades, editingProducto && unidadProducto(editingProducto)).map(u => (
+                  <MenuItem key={u.id} value={u.id}>{u.nombre}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            {editingProducto && (
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  select
+                  label="Estado"
+                  fullWidth
+                  size="small"
+                  value={formState.estado}
+                  onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
+                >
+                  <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
+                  <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
+                </TextField>
+              </Grid>
+            )}
+          </Grid>
+        </FormSection>
+        <FormSection number={2} title="Inventario y comercialización">
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+              <TextField
+                label="Cantidad actual"
+                type="number"
+                fullWidth
+                size="small"
+                value={formState.cantidadActual}
+                onChange={(e) => setFormState({ ...formState, cantidadActual: e.target.value })}
+              />
+              <TextField
+                label="Stock mínimo de alerta"
+                type="number"
+                fullWidth
+                size="small"
+                value={formState.stockMinimo}
+                onChange={(e) => setFormState({ ...formState, stockMinimo: e.target.value })}
+              />
+              <TextField
+                label="Precio unitario"
+                type="number"
+                fullWidth
+                size="small"
+                value={formState.precioUnitario}
+                onChange={(e) =>
+                  setFormState({
+                    ...formState,
+                    precioUnitario: Number(e.target.value),
+
+                  })
+                }
+                InputProps={{
+                  startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                }}
+              />
+          </Box>
+        </FormSection>
+        <FormSection number={3} title="Descripción">
+          <TextField
+            label="Descripción"
+            fullWidth
+            size="small"
+            multiline
+            minRows={3}
+            value={formState.descripcion}
+            onChange={(e) => setFormState({ ...formState, descripcion: e.target.value })}
+            placeholder="Breve descripción o notas del producto"
+          />
+        </FormSection>
+      </FormPage>{formNotification}</>);
+  if (stockModalProducto) return (<><FormPage open={Boolean(stockModalProducto)} onClose={() => setStockModalProducto(null)} title={<>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
+                {stockModalProducto.codigo} - Movimiento de Stock
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                {stockModalProducto.nombre}
+              </Typography>
+            </>} actions={<>
+              <Button onClick={() => setStockModalProducto(null)} color="inherit" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                Cancelar
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                onClick={handleSaveStockAdjustment}
+                disabled={stockMovimiento.cantidad === ''}
+                sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', px: 2.5 }}
+              >
+                Guardar Ajuste
+              </Button>
+            </>}>
+<FormBlock>
+              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px', bgcolor: 'action.hover' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Stock Actual:
+                  </Typography>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                    {stockModalProducto.cantidadActual ?? 0} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Stock Mínimo de Alerta:
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                    {stockModalProducto.stockMinimo ?? 15} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
+                  </Typography>
+                </Box>
+              </Paper>
+
+              <TextField
+                select
+                label="Tipo de Movimiento"
+                fullWidth
+                size="small"
+                value={stockMovimiento.tipo}
+                onChange={(e) => setStockMovimiento({ ...stockMovimiento, tipo: e.target.value })}
+              >
+                <MenuItem value="Ingreso">Ingreso (+ Producción / Reposición)</MenuItem>
+                <MenuItem value="Egreso">Egreso (- Merma / Consumo interno / Descarte)</MenuItem>
+                <MenuItem value="Ajuste Directo">Ajuste Directo (= Recuento físico)</MenuItem>
+              </TextField>
+
+              <TextField
+                label={
+                  stockMovimiento.tipo === 'Ajuste Directo'
+                    ? `Nuevo Stock Total (${nombreCatalogo(unidades, unidadProducto(stockModalProducto))})`
+                    : `Cantidad a ${stockMovimiento.tipo === 'Ingreso' ? 'Ingresar' : 'Egresar'} (${nombreCatalogo(unidades, unidadProducto(stockModalProducto))})`
+                }
+                type="number"
+                fullWidth
+                size="small"
+                value={stockMovimiento.cantidad}
+                onChange={(e) => setStockMovimiento({ ...stockMovimiento, cantidad: e.target.value })}
+                placeholder="0"
+                autoFocus
+              />
+
+              <TextField
+                label="Motivo u Observación"
+                fullWidth
+                size="small"
+                value={stockMovimiento.motivo}
+                onChange={(e) => setStockMovimiento({ ...stockMovimiento, motivo: e.target.value })}
+                placeholder="Ej. Lote de producción terminado, merma por frío..."
+              />
+
+              {/* Previsualización del stock final */}
+              <Box
+                sx={{
+                  p: 1.5,
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                  Stock Proyectado:
+                </Typography>
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    fontWeight: 700,
+                    color: proyectedStock === 0 ? 'error.main' : 'primary.main',
+                  }}
+                >
+                  {proyectedStock} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
+                </Typography>
+              </Box>
+            </FormBlock>
+</FormPage>{formNotification}</>);
   return (
     <Box sx={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* ── Barra de Búsqueda, Filtros y Resumen con Chips ── */}
@@ -820,261 +1075,10 @@ export const ProductosCompuestosScreen = () => {
       </Dialog>
 
       {/* ── Modal: Alta / Edición de Producto ────────────────── */}
-      <FormDialog
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingProducto ? `Editar ${editingProducto.nombre}` : 'Nuevo producto'}
-        maxWidth="md"
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleSave();
-        }}
-        action={editingProducto ? 'Guardar cambios' : 'Crear producto'}
-      >
-        <FormSection number={1} title="Identificación del producto">
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                select
-                label="Tipo de producto"
-                fullWidth
-                size="small"
-                value={formState.idTipoDeProducto}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setFormState({
-                    ...formState,
-                    idTipoDeProducto: val,
-                    idSubTipoProducto: '',
-                  });
-                }}
-              >
-                {TIPOS_PRODUCTO.map((tp) => (
-                  <MenuItem key={tp.idTipoDeProducto} value={tp.idTipoDeProducto}>
-                    {tp.tipoProducto}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField select label="Subtipo de producto" fullWidth size="small" required
-                value={formState.idSubTipoProducto}
-                onChange={e => setFormState({ ...formState, idSubTipoProducto: Number(e.target.value) })}>
-                {SUBTIPOS_PRODUCTO.filter(sub => sub.idTipoDeProducto === formState.idTipoDeProducto).map(sub => (
-                  <MenuItem key={sub.idSubTipoProducto} value={sub.idSubTipoProducto}>{sub.subTipoProducto}</MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Producto (variedad)" fullWidth size="small" required
-                value={formState.variedad}
-                onChange={e => setFormState({ ...formState, variedad: e.target.value })}
-                placeholder="Ej. Al huevo" />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                select
-                label="Unidad"
-                fullWidth
-                size="small"
-                value={formState.idUnidad}
-                onChange={(e) => {
-                  setFormState({ ...formState, idUnidad: Number(e.target.value) });
-                }}
-              >
-                {opciones(unidades, editingProducto && unidadProducto(editingProducto)).map(u => (
-                  <MenuItem key={u.id} value={u.id}>{u.nombre}</MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            {editingProducto && (
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  label="Estado"
-                  fullWidth
-                  size="small"
-                  value={formState.estado}
-                  onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
-                >
-                  <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
-                  <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
-                </TextField>
-              </Grid>
-            )}
-          </Grid>
-        </FormSection>
-        <FormSection number={2} title="Inventario y comercialización">
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
-              <TextField
-                label="Cantidad actual"
-                type="number"
-                fullWidth
-                size="small"
-                value={formState.cantidadActual}
-                onChange={(e) => setFormState({ ...formState, cantidadActual: e.target.value })}
-              />
-              <TextField
-                label="Stock mínimo de alerta"
-                type="number"
-                fullWidth
-                size="small"
-                value={formState.stockMinimo}
-                onChange={(e) => setFormState({ ...formState, stockMinimo: e.target.value })}
-              />
-              <TextField
-                label="Precio unitario"
-                type="number"
-                fullWidth
-                size="small"
-                value={formState.precioUnitario}
-                onChange={(e) =>
-                  setFormState({
-                    ...formState,
-                    precioUnitario: Number(e.target.value),
 
-                  })
-                }
-                InputProps={{
-                  startAdornment: <InputAdornment position="start">$</InputAdornment>,
-                }}
-              />
-          </Box>
-        </FormSection>
-        <FormSection number={3} title="Descripción">
-          <TextField
-            label="Descripción"
-            fullWidth
-            size="small"
-            multiline
-            minRows={3}
-            value={formState.descripcion}
-            onChange={(e) => setFormState({ ...formState, descripcion: e.target.value })}
-            placeholder="Breve descripción o notas del producto"
-          />
-        </FormSection>
-      </FormDialog>
 
       {/* ── Modal: Ajustar Stock de Producto ───────────────── */}
-      <Dialog
-        open={Boolean(stockModalProducto)}
-        onClose={() => setStockModalProducto(null)}
-        maxWidth="xs"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: '14px' } }}
-      >
-        {stockModalProducto && (
-          <>
-            <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
-                {stockModalProducto.codigo} - Movimiento de Stock
-              </Typography>
-              <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                {stockModalProducto.nombre}
-              </Typography>
-            </DialogTitle>
-            <Divider />
-            <DialogContent sx={{ pt: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '10px', bgcolor: 'action.hover' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Stock Actual:
-                  </Typography>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    {stockModalProducto.cantidadActual ?? 0} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Stock Mínimo de Alerta:
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-                    {stockModalProducto.stockMinimo ?? 15} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
-                  </Typography>
-                </Box>
-              </Paper>
 
-              <TextField
-                select
-                label="Tipo de Movimiento"
-                fullWidth
-                size="small"
-                value={stockMovimiento.tipo}
-                onChange={(e) => setStockMovimiento({ ...stockMovimiento, tipo: e.target.value })}
-              >
-                <MenuItem value="Ingreso">Ingreso (+ Producción / Reposición)</MenuItem>
-                <MenuItem value="Egreso">Egreso (- Merma / Consumo interno / Descarte)</MenuItem>
-                <MenuItem value="Ajuste Directo">Ajuste Directo (= Recuento físico)</MenuItem>
-              </TextField>
-
-              <TextField
-                label={
-                  stockMovimiento.tipo === 'Ajuste Directo'
-                    ? `Nuevo Stock Total (${nombreCatalogo(unidades, unidadProducto(stockModalProducto))})`
-                    : `Cantidad a ${stockMovimiento.tipo === 'Ingreso' ? 'Ingresar' : 'Egresar'} (${nombreCatalogo(unidades, unidadProducto(stockModalProducto))})`
-                }
-                type="number"
-                fullWidth
-                size="small"
-                value={stockMovimiento.cantidad}
-                onChange={(e) => setStockMovimiento({ ...stockMovimiento, cantidad: e.target.value })}
-                placeholder="0"
-                autoFocus
-              />
-
-              <TextField
-                label="Motivo u Observación"
-                fullWidth
-                size="small"
-                value={stockMovimiento.motivo}
-                onChange={(e) => setStockMovimiento({ ...stockMovimiento, motivo: e.target.value })}
-                placeholder="Ej. Lote de producción terminado, merma por frío..."
-              />
-
-              {/* Previsualización del stock final */}
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '10px',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-                  Stock Proyectado:
-                </Typography>
-                <Typography
-                  variant="subtitle2"
-                  sx={{
-                    fontWeight: 700,
-                    color: proyectedStock === 0 ? 'error.main' : 'primary.main',
-                  }}
-                >
-                  {proyectedStock} {nombreCatalogo(unidades, unidadProducto(stockModalProducto))}
-                </Typography>
-              </Box>
-            </DialogContent>
-            <Divider />
-            <DialogActions sx={{ p: 2 }}>
-              <Button onClick={() => setStockModalProducto(null)} color="inherit" sx={{ textTransform: 'none', fontWeight: 600 }}>
-                Cancelar
-              </Button>
-              <Button
-                variant="contained"
-                color="primary"
-                onClick={handleSaveStockAdjustment}
-                disabled={stockMovimiento.cantidad === ''}
-                sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', px: 2.5 }}
-              >
-                Guardar Ajuste
-              </Button>
-            </DialogActions>
-          </>
-        )}
-      </Dialog>
 
       {/* ── Modal: Detalle de Producto ───────────────────────── */}
       <Dialog
@@ -1254,21 +1258,7 @@ export const ProductosCompuestosScreen = () => {
       </Dialog>
 
       {/* ── Snackbar Notificaciones ─────────────────────────── */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          variant="filled"
-          sx={{ width: '100%', borderRadius: '10px' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      {formNotification}
     </Box>
   );
 };

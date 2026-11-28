@@ -1,3 +1,4 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import PedidoFormScreen from './PedidoFormScreen';
 import { emisionActual, validarProductos } from './documentoHelpers';
 import { nombreCatalogo } from '../administracion/catalogos';
@@ -352,6 +353,29 @@ export const PedidosScreen = () => {
   if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError} isEditing={isEditing} subtotal={subtotalForm} total={totalForm} onSelectPresupuesto={handleSelectPresupuesto} />;
 
+  if (openRegistrarPago) return (<FormPage open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} title={<>Registrar Pago / Seña</>} actions={<>
+          <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
+          <Button variant="contained" color="success" onClick={handleRegistrarPagoConfirm}>Confirmar Pago</Button>
+        </>}>
+<FormBlock>
+          {selectedPedido && (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Typography variant="body2">
+                Pedido: <strong>{selectedPedido.nroPedido}</strong>
+              </Typography>
+              <TextField label="Monto a Cobrar ($)" type="number" fullWidth size="small" value={montoPago} onChange={(e) => setMontoPago(e.target.value)} />
+              <FormControl fullWidth size="small">
+                <InputLabel>Medio de Pago</InputLabel>
+                <Select size="small" value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
+                  {MEDIOS_DE_PAGO.map((m) => (
+                    <MenuItem key={m.idMedioDePagoCliente} value={m.idMedioDePagoCliente}>{m.descripcion}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          )}
+        </FormBlock>
+</FormPage>);
   return (
     <Box sx={{ p: { xs: 1.5, md: 3 } }}>
       {/* Header */}
@@ -489,31 +513,7 @@ export const PedidosScreen = () => {
       </TableContainer>
 
       {/* Modal Registrar Pago / Seña */}
-      <Dialog open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>Registrar Pago / Seña</DialogTitle>
-        <DialogContent dividers>
-          {selectedPedido && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Typography variant="body2">
-                Pedido: <strong>{selectedPedido.nroPedido}</strong>
-              </Typography>
-              <TextField label="Monto a Cobrar ($)" type="number" fullWidth size="small" value={montoPago} onChange={(e) => setMontoPago(e.target.value)} />
-              <FormControl fullWidth size="small">
-                <InputLabel>Medio de Pago</InputLabel>
-                <Select value={idMedioDePagoCliente} label="Medio de Pago" onChange={(e) => setIdMedioDePagoCliente(e.target.value)}>
-                  {MEDIOS_DE_PAGO.map((m) => (
-                    <MenuItem key={m.idMedioDePagoCliente} value={m.idMedioDePagoCliente}>{m.descripcion}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenRegistrarPago(false)}>Cancelar</Button>
-          <Button variant="contained" color="success" onClick={handleRegistrarPagoConfirm}>Confirmar Pago</Button>
-        </DialogActions>
-      </Dialog>
+
 
       {/* Modal Vista Previa Documento Pedido */}
       <Dialog open={openDetail} onClose={() => setOpenDetail(false)} maxWidth="md" fullWidth>

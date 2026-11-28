@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Autocomplete, Box, Button, IconButton, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { Alert, Autocomplete, Box, IconButton, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import SaveIcon from '@mui/icons-material/Save';
+import FormPage, { FormBlock } from '../shared/FormPage';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { CATALOGO_PRODUCTOS_VENTAS } from '../../pages/ventas/mockData';
@@ -13,22 +12,14 @@ const moneda = valor => new Intl.NumberFormat('es-AR', { style: 'currency', curr
 export function FormularioDocumento({ title, onCancel, onSave, action = 'Guardar', canSave = true, error, maxWidth, children }) {
   const errorRef = useRef(null);
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
-  return <Box component="form" onSubmit={event => { event.preventDefault(); if (canSave) onSave(); }} sx={{ display: 'grid', gap: 1.5, minWidth: 0, width: '100%', ...(maxWidth ? { maxWidth, mx: 'auto' } : {}) }}>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-      <Tooltip title="Volver al listado"><IconButton aria-label="Volver al listado" onClick={onCancel}><ArrowBackIcon /></IconButton></Tooltip>
-      <Typography component="h1" variant="h5" sx={{ fontWeight: 700, flex: 1 }}>{title}</Typography>
-      <Button color="inherit" onClick={onCancel}>Cancelar</Button>
-      {canSave && <Button type="submit" variant="contained" startIcon={<SaveIcon />}>{action}</Button>}
-    </Box>
+  return <FormPage title={title} onClose={onCancel} onSubmit={() => { if (canSave) onSave(); }} action={action} showSubmit={canSave} maxWidth={maxWidth}>
     {error && <Alert ref={errorRef} severity="error" tabIndex={-1}>{error}</Alert>}
     {children}
-  </Box>;
+  </FormPage>;
 }
 
 export function CamposDocumento({ children, columns = 2 }) {
-  return <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '14px', minWidth: 0 }}>
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: `repeat(${Math.min(columns, 2)}, minmax(0, 1fr))`, lg: `repeat(${columns}, minmax(0, 1fr))` }, gap: 1.5 }}>{children}</Box>
-  </Paper>;
+  return <FormBlock columns={columns}>{children}</FormBlock>;
 }
 
 export function BuscadorDocumento({ onInputChange, listarAlEntrar = false, ...props }) {

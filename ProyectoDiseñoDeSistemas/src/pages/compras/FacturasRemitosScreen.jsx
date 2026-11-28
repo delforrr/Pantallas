@@ -1,16 +1,17 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { money, pendingItems } from './logic';
 import StockRecibido from '../../components/compras/StockRecibido';
 import ComprobanteDetalle from '../../components/compras/ComprobanteDetalle';
-import { ModuleDialog as Dialog, ModuleSurface, FormSection, FormDialog, SummaryCards, ListToolbar, RecordsView, RecordIcon, StatusChip } from '../../components/compras/ModuleUI';
+import { ModuleSurface, FormSection, FormDialog, SummaryCards, ListToolbar, RecordsView, RecordIcon, StatusChip } from "../../components/compras/ModuleUI";
 import RecepcionForm from '../../components/compras/RecepcionForm';
 import { initialReceptionState } from './mockData';
 import { useState, useMemo } from "react";
-import { Box, Paper, Typography, Button, TextField, InputAdornment, FormControl, InputLabel, Select, MenuItem, IconButton, Stack, Alert, DialogTitle, DialogContent, DialogActions, Grid, Tabs, Tab } from "@mui/material";
+import { Box, Paper, Typography, Button, TextField, InputAdornment, FormControl, InputLabel, Select, MenuItem, Stack, Alert, Grid, Tabs, Tab } from "@mui/material";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import PaymentIcon from "@mui/icons-material/Payment";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
-import CloseIcon from "@mui/icons-material/Close";
+
 import { INITIAL_FACTURAS, INITIAL_COMPROBANTES_PAGO, INITIAL_PROVEEDORES, INITIAL_ORDENES_COMPRA } from "./mockData";
 import { DocumentoUploader } from "../../components/compras";
 
@@ -181,6 +182,268 @@ export const FacturasRemitosScreen = () => {
     setPagos(prev => [newPago, ...prev]);
     setOpenPagarFactura(false);
   };
+  if (openNewFactura) return (<FormPage onSubmit={handleSaveFactura} open={openNewFactura} onClose={() => setOpenNewFactura(false)} title={<>
+          <Box sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5
+        }}>
+            <Box sx={{
+            width: 42,
+            height: 42,
+            borderRadius: "12px",
+            bgcolor: "primary.main",
+            color: "white",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: 2
+          }}>
+              <ReceiptLongIcon />
+            </Box>
+            <Box>
+              <Typography variant="h6" sx={{
+              fontWeight: 800,
+              lineHeight: 1.2
+            }}>
+                Registrar Factura de Proveedor
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Carga fiscal para imputación a cuenta corriente y liquidación de
+                pagos
+              </Typography>
+            </Box>
+          </Box>
+
+        </>} actions={<>
+          <Button variant="outlined" onClick={() => setOpenNewFactura(false)} color="inherit" sx={{
+          fontWeight: 600
+        }}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="contained" color="primary" sx={{
+          px: 3,
+          fontWeight: 700,
+          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          "&:hover": {
+            transform: "translateY(-1px)"
+          }
+        }}>
+            Guardar Factura
+          </Button>
+        </>}>
+<FormBlock>
+          {/* Sección 1: Identificación */}
+          <FormSection number={1} title="Identificación y Proveedor Emisor">
+            <Grid container spacing={2}>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" label="Nº de Factura Oficial" placeholder="FC-A-0001-0000XXXX" value={facturaForm.id} onChange={e => setFacturaForm({
+                ...facturaForm,
+                id: e.target.value
+              })} required />
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="factura-prov-label">
+                    Proveedor Emisor
+                  </InputLabel>
+                  <Select size="small" labelId="factura-prov-label" value={facturaForm.proveedorId} label="Proveedor Emisor" onChange={e => setFacturaForm({
+                  ...facturaForm,
+                  proveedorId: e.target.value
+                })}>
+                    {INITIAL_PROVEEDORES.map(p => <MenuItem key={p.id} value={p.id}>
+                        {p.razonSocial}
+                      </MenuItem>)}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="factura-oc-label">
+                    Orden de Compra Vinculada
+                  </InputLabel>
+                  <Select size="small" labelId="factura-oc-label" value={facturaForm.ordenCompraId} label="Orden de Compra Vinculada" onChange={e => setFacturaForm({
+                  ...facturaForm,
+                  ordenCompraId: e.target.value
+                })}>
+                    {INITIAL_ORDENES_COMPRA.map(o => <MenuItem key={o.id} value={o.id}>
+                        {o.id} - {o.proveedorNombre}
+                      </MenuItem>)}
+                  </Select>
+                </FormControl>
+              </Grid>
+            </Grid>
+          </FormSection>
+
+          {/* Sección 2: Fechas y Plazos */}
+          <FormSection number={2} title="Fechas de Emisión y Vencimiento">
+            <Grid container spacing={2}>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" type="date" label="Fecha de Emisión" value={facturaForm.fechaEmision} onChange={e => setFacturaForm({
+                ...facturaForm,
+                fechaEmision: e.target.value
+              })} slotProps={{
+                inputLabel: {
+                  shrink: true
+                }
+              }} required />
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" type="date" label="Fecha de Vencimiento" value={facturaForm.fechaVencimiento} onChange={e => setFacturaForm({
+                ...facturaForm,
+                fechaVencimiento: e.target.value
+              })} slotProps={{
+                inputLabel: {
+                  shrink: true
+                }
+              }} required />
+              </Grid>
+            </Grid>
+          </FormSection>
+
+          <FormSection number={3} title="Importes e IVA">
+            <Grid container spacing={3} sx={{ alignItems: 'center' }}>
+              <Grid size={{ xs: 12, sm: 5 }}>
+                <TextField size="small" fullWidth label="Neto gravado" type="number" value={facturaForm.netoGravado} onChange={event => setFacturaForm({ ...facturaForm, netoGravado: event.target.value })} slotProps={{ htmlInput: { step: '0.01', inputMode: 'decimal' }, input: { startAdornment: <InputAdornment position="start">$</InputAdornment> } }} required helperText="Importe sin IVA" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 7 }}>
+                <Box component="dl" sx={{ m: 0, pl: { sm: 3 }, pt: { xs: 2, sm: 0 }, borderLeft: { sm: '1px solid' }, borderTop: { xs: '1px solid', sm: 0 }, borderColor: 'divider', fontVariantNumeric: 'tabular-nums' }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pb: 1.5 }}><Typography component="dt" variant="body2" color="text.secondary">IVA · 21%</Typography><Typography component="dd" variant="body2" sx={{ m: 0, textAlign: 'right', fontWeight: 600 }}>{money(Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}><Typography component="dt" variant="subtitle2">Total a facturar</Typography><Typography component="dd" sx={{ m: 0, ml: 'auto', fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 750, textAlign: 'right', color: theme => theme.palette.mode === 'dark' ? 'primary.light' : 'primary.dark' }}>{money(Number(facturaForm.netoGravado || 0) + Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
+                </Box>
+              </Grid>
+            </Grid>
+          </FormSection>
+
+          {/* Sección 4: Carga de Comprobante / Factura Oficial */}
+          <FormSection number={4} title="Documento de respaldo">
+            <DocumentoUploader label="Comprobante / Foto de la Factura Oficial" value={facturaForm.documentoUrl} onChange={newUrl => setFacturaForm(prev => ({
+            ...prev,
+            documentoUrl: newUrl
+          }))} helperText="Cargue la foto o escaneo digital de la factura fiscal emitida por el proveedor." />
+          </FormSection>
+        </FormBlock>
+</FormPage>);
+  if (openNewRemito) return (<RecepcionForm state={receptionData} onClose={() => setOpenNewRemito(false)} onReceive={(next, receipt) => {
+      setReceptionData(next);
+      setOpenNewRemito(false);
+      setReceptionNotice(`Remito ${receipt.id} confirmado. Cantidades aceptadas ingresadas al stock.`);
+    }} />);
+  if (openPagarFactura) return (<FormPage open={openPagarFactura} onClose={() => setOpenPagarFactura(false)} title={<>
+          <Box sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5
+        }}>
+            <Box sx={{
+            width: 42,
+            height: 42,
+            borderRadius: "12px",
+            bgcolor: "success.main",
+            color: "white",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: 2
+          }}>
+              <PaymentIcon />
+            </Box>
+            <Box>
+              <Typography variant="h6" sx={{
+              fontWeight: 800,
+              lineHeight: 1.2
+            }}>
+                Registrar Orden de Pago Proveedor
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Liquidación de factura mediante transferencia bancaria o caja
+              </Typography>
+            </Box>
+          </Box>
+
+        </>} actions={<>
+          <Button variant="outlined" onClick={() => setOpenPagarFactura(false)} color="inherit" sx={{
+          fontWeight: 600
+        }}>
+            Cancelar
+          </Button>
+          <Button onClick={handleConfirmarPago} variant="contained" color="success" sx={{
+          px: 3,
+          fontWeight: 700,
+          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          "&:hover": {
+            transform: "translateY(-1px)"
+          }
+        }}>
+            Confirmar y Emitir Pago
+          </Button>
+        </>}>
+<FormBlock>
+          {openPagarFactura && selectedItem && <>
+              <FormSection number={1} title="Factura y monto a cancelar"><Box sx={{
+            p: 2,
+            bgcolor: theme => theme.palette.mode === "dark" ? "rgba(46, 204, 113, 0.12)" : "rgba(46, 204, 113, 0.08)",
+            borderRadius: "12px",
+            border: "1px solid",
+            borderColor: theme => theme.palette.mode === "dark" ? "success.dark" : "success.light"
+          }}>
+                <Typography variant="body2" sx={{
+              fontWeight: 700
+            }}>
+                  Factura a Cancelar: <strong>{selectedItem.id}</strong>
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Proveedor: {selectedItem.proveedorNombre}
+                </Typography>
+                <Typography variant="h6" sx={{
+              fontWeight: 800,
+              color: "success.main",
+              mt: 1
+            }}>
+                  Monto a Abonar: ${selectedItem.total.toLocaleString("es-AR")}
+                </Typography>
+              </Box>
+
+              </FormSection><FormSection number={2} title="Medio de pago y comprobante"><FormControl fullWidth size="small">
+                <InputLabel id="pago-medio-label">Medio de Pago</InputLabel>
+                <Select size="small" labelId="pago-medio-label" value={pagoForm.medioPago} label="Medio de Pago" onChange={e => setPagoForm({
+              ...pagoForm,
+              medioPago: e.target.value
+            })}>
+                  <MenuItem value="Transferencia Bancaria">
+                    Transferencia Bancaria (BAPRO)
+                  </MenuItem>
+                  <MenuItem value="Débito Automático">
+                    Débito Automático
+                  </MenuItem>
+                  <MenuItem value="Efectivo">
+                    Efectivo contra Recibo de Mostrador
+                  </MenuItem>
+                </Select>
+              </FormControl>
+
+              <DocumentoUploader label="Comprobante de Transferencia / Recibo de Pago" value={pagoForm.documentoUrl} onChange={newUrl => setPagoForm(prev => ({
+            ...prev,
+            documentoUrl: newUrl
+          }))} helperText="Cargue la foto o comprobante bancario para respaldar la liquidación del pago." /></FormSection>
+            </>}
+        </FormBlock>
+</FormPage>);
   return <ModuleSurface>
       {receptionNotice && <Alert severity="success" onClose={() => setReceptionNotice('')}>{receptionNotice}</Alert>}
 
@@ -283,364 +546,14 @@ export const FacturasRemitosScreen = () => {
     }])]} actions={row => <><RecordIcon label="Ver detalle" onClick={() => handleOpenDetail(row, currentTab === 0 ? 'factura' : currentTab === 1 ? 'pago' : 'remito')}><VisibilityOutlinedIcon /></RecordIcon>{currentTab === 0 && row.estado === 'Pendiente de Pago' && <RecordIcon label="Registrar pago" color="primary" onClick={() => handleOpenPagar(row)}><PaymentIcon /></RecordIcon>}</>} />
 
       {currentTab === 2 && <StockRecibido stock={receptionData.stock} remitos={remitos} onViewReceipt={remito => handleOpenDetail(remito, 'remito')} />}
-      <Dialog open={openNewFactura} onClose={() => setOpenNewFactura(false)} maxWidth="md" fullWidth slotProps={{
-      backdrop: {
-        sx: {
-          backdropFilter: "blur(8px)",
-          backgroundColor: theme => theme.palette.mode === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(15, 23, 42, 0.45)"
-        }
-      },
-      paper: {
-        ...{
-          component: "form",
-          onSubmit: handleSaveFactura,
-          sx: {
-            borderRadius: "20px",
-            overflow: "hidden",
-            boxShadow: theme => theme.palette.mode === "dark" ? "0 24px 60px rgba(0,0,0,0.6)" : "0 24px 60px rgba(15, 23, 42, 0.2)",
-            maxHeight: "92vh",
-            display: "flex",
-            flexDirection: "column"
-          }
-        }
-      }
-    }}>
-        <DialogTitle sx={{
-        p: 2.5,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc",
-        borderBottom: "1px solid",
-        borderColor: "divider"
-      }}>
-          <Box sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1.5
-        }}>
-            <Box sx={{
-            width: 42,
-            height: 42,
-            borderRadius: "12px",
-            bgcolor: "primary.main",
-            color: "white",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: 2
-          }}>
-              <ReceiptLongIcon />
-            </Box>
-            <Box>
-              <Typography variant="h6" sx={{
-              fontWeight: 800,
-              lineHeight: 1.2
-            }}>
-                Registrar Factura de Proveedor
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Carga fiscal para imputación a cuenta corriente y liquidación de
-                pagos
-              </Typography>
-            </Box>
-          </Box>
-          <IconButton aria-label="Cerrar diálogo" onClick={() => setOpenNewFactura(false)} size="small">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </DialogTitle>
 
-        <DialogContent sx={{
-        px: 3.5,
-        pt: "24px !important",
-        pb: 2.5,
-        display: "flex",
-        flexDirection: "column",
-        gap: 2.5,
-        overflowY: "auto"
-      }}>
-          {/* Sección 1: Identificación */}
-          <FormSection number={1} title="Identificación y Proveedor Emisor">
-            <Grid container spacing={2}>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" label="Nº de Factura Oficial" placeholder="FC-A-0001-0000XXXX" value={facturaForm.id} onChange={e => setFacturaForm({
-                ...facturaForm,
-                id: e.target.value
-              })} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="factura-prov-label">
-                    Proveedor Emisor
-                  </InputLabel>
-                  <Select labelId="factura-prov-label" value={facturaForm.proveedorId} label="Proveedor Emisor" onChange={e => setFacturaForm({
-                  ...facturaForm,
-                  proveedorId: e.target.value
-                })}>
-                    {INITIAL_PROVEEDORES.map(p => <MenuItem key={p.id} value={p.id}>
-                        {p.razonSocial}
-                      </MenuItem>)}
-                  </Select>
-                </FormControl>
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="factura-oc-label">
-                    Orden de Compra Vinculada
-                  </InputLabel>
-                  <Select labelId="factura-oc-label" value={facturaForm.ordenCompraId} label="Orden de Compra Vinculada" onChange={e => setFacturaForm({
-                  ...facturaForm,
-                  ordenCompraId: e.target.value
-                })}>
-                    {INITIAL_ORDENES_COMPRA.map(o => <MenuItem key={o.id} value={o.id}>
-                        {o.id} - {o.proveedorNombre}
-                      </MenuItem>)}
-                  </Select>
-                </FormControl>
-              </Grid>
-            </Grid>
-          </FormSection>
-
-          {/* Sección 2: Fechas y Plazos */}
-          <FormSection number={2} title="Fechas de Emisión y Vencimiento">
-            <Grid container spacing={2}>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" type="date" label="Fecha de Emisión" value={facturaForm.fechaEmision} onChange={e => setFacturaForm({
-                ...facturaForm,
-                fechaEmision: e.target.value
-              })} slotProps={{
-                inputLabel: {
-                  shrink: true
-                }
-              }} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" type="date" label="Fecha de Vencimiento" value={facturaForm.fechaVencimiento} onChange={e => setFacturaForm({
-                ...facturaForm,
-                fechaVencimiento: e.target.value
-              })} slotProps={{
-                inputLabel: {
-                  shrink: true
-                }
-              }} required />
-              </Grid>
-            </Grid>
-          </FormSection>
-
-          <FormSection number={3} title="Importes e IVA">
-            <Grid container spacing={3} sx={{ alignItems: 'center' }}>
-              <Grid size={{ xs: 12, sm: 5 }}>
-                <TextField fullWidth label="Neto gravado" type="number" value={facturaForm.netoGravado} onChange={event => setFacturaForm({ ...facturaForm, netoGravado: event.target.value })} slotProps={{ htmlInput: { step: '0.01', inputMode: 'decimal' }, input: { startAdornment: <InputAdornment position="start">$</InputAdornment> } }} required helperText="Importe sin IVA" />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 7 }}>
-                <Box component="dl" sx={{ m: 0, pl: { sm: 3 }, pt: { xs: 2, sm: 0 }, borderLeft: { sm: '1px solid' }, borderTop: { xs: '1px solid', sm: 0 }, borderColor: 'divider', fontVariantNumeric: 'tabular-nums' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pb: 1.5 }}><Typography component="dt" variant="body2" color="text.secondary">IVA · 21%</Typography><Typography component="dd" variant="body2" sx={{ m: 0, textAlign: 'right', fontWeight: 600 }}>{money(Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', flexWrap: 'wrap' }}><Typography component="dt" variant="subtitle2">Total a facturar</Typography><Typography component="dd" sx={{ m: 0, ml: 'auto', fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 750, textAlign: 'right', color: theme => theme.palette.mode === 'dark' ? 'primary.light' : 'primary.dark' }}>{money(Number(facturaForm.netoGravado || 0) + Math.round(Number(facturaForm.netoGravado || 0) * 0.21))}</Typography></Box>
-                </Box>
-              </Grid>
-            </Grid>
-          </FormSection>
-
-          {/* Sección 4: Carga de Comprobante / Factura Oficial */}
-          <FormSection number={4} title="Documento de respaldo">
-            <DocumentoUploader label="Comprobante / Foto de la Factura Oficial" value={facturaForm.documentoUrl} onChange={newUrl => setFacturaForm(prev => ({
-            ...prev,
-            documentoUrl: newUrl
-          }))} helperText="Cargue la foto o escaneo digital de la factura fiscal emitida por el proveedor." />
-          </FormSection>
-        </DialogContent>
-
-        <DialogActions sx={{
-        px: 3.5,
-        py: 2,
-        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc",
-        borderTop: "1px solid",
-        borderColor: "divider"
-      }}>
-          <Button variant="outlined" onClick={() => setOpenNewFactura(false)} color="inherit" sx={{
-          fontWeight: 600
-        }}>
-            Cancelar
-          </Button>
-          <Button type="submit" variant="contained" color="primary" sx={{
-          px: 3,
-          fontWeight: 700,
-          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-          "&:hover": {
-            transform: "translateY(-1px)"
-          }
-        }}>
-            Guardar Factura
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* ================= MODAL: REGISTRAR REMITO - UI ESTILIZADA ================= */}
-      {openNewRemito && <RecepcionForm state={receptionData} onClose={() => setOpenNewRemito(false)} onReceive={(next, receipt) => {
-      setReceptionData(next);
-      setOpenNewRemito(false);
-      setReceptionNotice(`Remito ${receipt.id} confirmado. Cantidades aceptadas ingresadas al stock.`);
-    }} />}
+
 
 
       {/* ================= MODAL: REGISTRAR PAGO A FACTURA - UI ESTILIZADA ================= */}
-      <Dialog open={openPagarFactura} onClose={() => setOpenPagarFactura(false)} maxWidth="sm" fullWidth slotProps={{
-      backdrop: {
-        sx: {
-          backdropFilter: "blur(8px)",
-          backgroundColor: theme => theme.palette.mode === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(15, 23, 42, 0.45)"
-        }
-      },
-      paper: {
-        ...{
-          sx: {
-            borderRadius: "20px",
-            overflow: "hidden",
-            boxShadow: theme => theme.palette.mode === "dark" ? "0 24px 60px rgba(0,0,0,0.6)" : "0 24px 60px rgba(15, 23, 42, 0.2)"
-          }
-        }
-      }
-    }}>
-        <DialogTitle sx={{
-        p: 2.5,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc",
-        borderBottom: "1px solid",
-        borderColor: "divider"
-      }}>
-          <Box sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1.5
-        }}>
-            <Box sx={{
-            width: 42,
-            height: 42,
-            borderRadius: "12px",
-            bgcolor: "success.main",
-            color: "white",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: 2
-          }}>
-              <PaymentIcon />
-            </Box>
-            <Box>
-              <Typography variant="h6" sx={{
-              fontWeight: 800,
-              lineHeight: 1.2
-            }}>
-                Registrar Orden de Pago Proveedor
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Liquidación de factura mediante transferencia bancaria o caja
-              </Typography>
-            </Box>
-          </Box>
-          <IconButton aria-label="Cerrar diálogo" onClick={() => setOpenPagarFactura(false)} size="small">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </DialogTitle>
 
-        <DialogContent sx={{
-        px: 3.5,
-        pt: "24px !important",
-        pb: 2.5,
-        display: "flex",
-        flexDirection: "column",
-        gap: 2.5
-      }}>
-          {openPagarFactura && selectedItem && <>
-              <FormSection number={1} title="Factura y monto a cancelar"><Box sx={{
-            p: 2,
-            bgcolor: theme => theme.palette.mode === "dark" ? "rgba(46, 204, 113, 0.12)" : "rgba(46, 204, 113, 0.08)",
-            borderRadius: "12px",
-            border: "1px solid",
-            borderColor: theme => theme.palette.mode === "dark" ? "success.dark" : "success.light"
-          }}>
-                <Typography variant="body2" sx={{
-              fontWeight: 700
-            }}>
-                  Factura a Cancelar: <strong>{selectedItem.id}</strong>
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Proveedor: {selectedItem.proveedorNombre}
-                </Typography>
-                <Typography variant="h6" sx={{
-              fontWeight: 800,
-              color: "success.main",
-              mt: 1
-            }}>
-                  Monto a Abonar: ${selectedItem.total.toLocaleString("es-AR")}
-                </Typography>
-              </Box>
-
-              </FormSection><FormSection number={2} title="Medio de pago y comprobante"><FormControl fullWidth size="small">
-                <InputLabel id="pago-medio-label">Medio de Pago</InputLabel>
-                <Select labelId="pago-medio-label" value={pagoForm.medioPago} label="Medio de Pago" onChange={e => setPagoForm({
-              ...pagoForm,
-              medioPago: e.target.value
-            })}>
-                  <MenuItem value="Transferencia Bancaria">
-                    Transferencia Bancaria (BAPRO)
-                  </MenuItem>
-                  <MenuItem value="Débito Automático">
-                    Débito Automático
-                  </MenuItem>
-                  <MenuItem value="Efectivo">
-                    Efectivo contra Recibo de Mostrador
-                  </MenuItem>
-                </Select>
-              </FormControl>
-
-              <DocumentoUploader label="Comprobante de Transferencia / Recibo de Pago" value={pagoForm.documentoUrl} onChange={newUrl => setPagoForm(prev => ({
-            ...prev,
-            documentoUrl: newUrl
-          }))} helperText="Cargue la foto o comprobante bancario para respaldar la liquidación del pago." /></FormSection>
-            </>}
-        </DialogContent>
-        <DialogActions sx={{
-        px: 3.5,
-        py: 2,
-        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc",
-        borderTop: "1px solid",
-        borderColor: "divider"
-      }}>
-          <Button variant="outlined" onClick={() => setOpenPagarFactura(false)} color="inherit" sx={{
-          fontWeight: 600
-        }}>
-            Cancelar
-          </Button>
-          <Button onClick={handleConfirmarPago} variant="contained" color="success" sx={{
-          px: 3,
-          fontWeight: 700,
-          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-          "&:hover": {
-            transform: "translateY(-1px)"
-          }
-        }}>
-            Confirmar y Emitir Pago
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* ================= MODAL: VER DETALLE GENERAL - UI ESTILIZADA ================= */}
       <FormDialog open={openDetail} onClose={() => setOpenDetail(false)} title={detailType === 'factura' ? 'Detalle de factura' : detailType === 'remito' ? 'Detalle de remito' : 'Detalle de pago'} maxWidth="lg">

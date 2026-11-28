@@ -1,38 +1,13 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControl,
-  Grid,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  MenuItem,
-  Paper,
-  Select,
-  Snackbar,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, Grid, InputAdornment, InputLabel, MenuItem, Paper, Select, Snackbar, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
-import CloseIcon from '@mui/icons-material/Close';
+
 import SaveIcon from '@mui/icons-material/Save';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import { RecordIcon } from '../../components/shared/ModuleUI';
@@ -132,6 +107,63 @@ export const ConfiguracionMediosPagoScreen = () => {
     setOpenDelete(false);
   };
 
+  const formNotification = (<Snackbar
+        open={feedback.open}
+        autoHideDuration={3000}
+        onClose={() => setFeedback({ ...feedback, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert severity={feedback.severity} variant="filled" onClose={() => setFeedback({ ...feedback, open: false })}>
+          {feedback.message}
+        </Alert>
+      </Snackbar>);
+  if (openForm) return (<><FormPage open={openForm} onClose={() => setOpenForm(false)} title={<>
+          {editando ? 'Editar Medio de Pago' : 'Nuevo Medio de Pago'}
+
+        </>} actions={<>
+          <Button onClick={() => setOpenForm(false)} color="inherit">Cancelar</Button>
+          <Button variant="contained" color="primary" startIcon={<SaveIcon />} onClick={handleGuardar} sx={{ px: 3, fontWeight: 700 }}>
+            Guardar
+          </Button>
+        </>}>
+<FormBlock>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                fullWidth
+                size="small"
+                label="Descripción"
+                placeholder="Ej. Transferencia Bancaria"
+                value={formData.descripcion}
+                onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <FormControl fullWidth size="small">
+                <InputLabel>Estado</InputLabel>
+                <Select size="small"
+                  value={formData.activo ? 'ACTIVO' : 'INACTIVO'}
+                  label="Estado"
+                  onChange={(e) => setFormData({ ...formData, activo: e.target.value === 'ACTIVO' })}
+                >
+                  <MenuItem value="ACTIVO">Habilitado</MenuItem>
+                  <MenuItem value="INACTIVO">Deshabilitado</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid size={{ xs: 12 }}  >
+              <TextField
+                fullWidth
+                size="small"
+                label="Detalle / Cuenta Asociada"
+                placeholder="Ej. Terminal POS - Visa / Mastercard"
+                value={formData.detalle}
+                onChange={(e) => setFormData({ ...formData, detalle: e.target.value })}
+              />
+            </Grid>
+          </Grid>
+        </FormBlock>
+</FormPage>{formNotification}</>);
   return (
     <Box sx={{ p: { xs: 1.5, md: 3 } }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, gap: 2, flexWrap: 'wrap' }}>
@@ -259,55 +291,7 @@ export const ConfiguracionMediosPagoScreen = () => {
         </Table>
       </TableContainer>
 
-      <Dialog open={openForm} onClose={() => setOpenForm(false)} maxWidth="sm" fullWidth slotProps={{ backdrop: { sx: { backdropFilter: 'blur(4px)' } } }}>
-        <DialogTitle sx={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          {editando ? 'Editar Medio de Pago' : 'Nuevo Medio de Pago'}
-          <IconButton onClick={() => setOpenForm(false)}><CloseIcon /></IconButton>
-        </DialogTitle>
-        <DialogContent dividers>
-          <Grid container spacing={2} sx={{ mt: 0.5 }}>
-            <Grid item xs={12} sm={6}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Descripción"
-                placeholder="Ej. Transferencia Bancaria"
-                value={formData.descripcion}
-                onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-              />
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Estado</InputLabel>
-                <Select
-                  value={formData.activo ? 'ACTIVO' : 'INACTIVO'}
-                  label="Estado"
-                  onChange={(e) => setFormData({ ...formData, activo: e.target.value === 'ACTIVO' })}
-                >
-                  <MenuItem value="ACTIVO">Habilitado</MenuItem>
-                  <MenuItem value="INACTIVO">Deshabilitado</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Detalle / Cuenta Asociada"
-                placeholder="Ej. Terminal POS - Visa / Mastercard"
-                value={formData.detalle}
-                onChange={(e) => setFormData({ ...formData, detalle: e.target.value })}
-              />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setOpenForm(false)} color="inherit">Cancelar</Button>
-          <Button variant="contained" color="primary" startIcon={<SaveIcon />} onClick={handleGuardar} sx={{ px: 3, fontWeight: 700 }}>
-            Guardar
-          </Button>
-        </DialogActions>
-      </Dialog>
+
 
       <Dialog open={openDelete} onClose={() => setOpenDelete(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>¿Eliminar Medio de Pago?</DialogTitle>
@@ -322,16 +306,7 @@ export const ConfiguracionMediosPagoScreen = () => {
         </DialogActions>
       </Dialog>
 
-      <Snackbar
-        open={feedback.open}
-        autoHideDuration={3000}
-        onClose={() => setFeedback({ ...feedback, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert severity={feedback.severity} variant="filled" onClose={() => setFeedback({ ...feedback, open: false })}>
-          {feedback.message}
-        </Alert>
-      </Snackbar>
+      {formNotification}
     </Box>
   );
 };

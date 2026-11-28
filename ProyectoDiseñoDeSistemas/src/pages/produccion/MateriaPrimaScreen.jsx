@@ -1,3 +1,4 @@
+import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { useNombreEstado } from '../../context/AppContext';
 import { useApp } from '../../context/AppContext';
 import { RecordIcon } from '../../components/shared/ModuleUI';
@@ -191,6 +192,147 @@ export const MateriaPrimaScreen = () => {
     setSnackbar({ open: true, message: 'Materia prima eliminada del catálogo.', severity: 'info' });
   };
 
+  const formNotification = (<Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: '100%', borderRadius: '10px' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>);
+  if (modalOpen) return (<><FormPage open={modalOpen} onClose={() => setModalOpen(false)} title={<>
+          {editingMP ? `Editar Materia Prima: ${editingMP.nombre}` : 'Nueva Materia Prima'}
+        </>} actions={<>
+          <Button onClick={() => setModalOpen(false)} color="inherit" sx={{ textTransform: 'none', fontWeight: 600 }}>
+            Cancelar
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleSave}
+            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', px: 3 }}
+          >
+            {editingMP ? 'Guardar Cambios' : 'Crear Materia Prima'}
+          </Button>
+        </>}>
+<FormBlock>
+          <Grid container spacing={2}>
+            {editingMP && <Grid size={{ xs: 12, sm: 4 }}   >
+              <TextField
+                label="Código"
+                fullWidth
+                size="small"
+                value={formState.codigo}
+                disabled
+                helperText="Asignado automáticamente"
+              />
+            </Grid>}
+            <Grid size={{ xs: 12, sm: editingMP ? 5 : 9 }}   >
+              <TextField
+                label="Nombre de la Materia Prima"
+                fullWidth
+                size="small"
+                value={formState.nombre}
+                onChange={(e) => setFormState({ ...formState, nombre: e.target.value })}
+                placeholder="Ej. Harina de Trigo 0000 Especial"
+                required
+                autoFocus
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 3 }}   >
+              <TextField
+                label="Marca Comercial"
+                fullWidth
+                size="small"
+                value={formState.marca}
+                onChange={(e) => setFormState({ ...formState, marca: e.target.value })}
+                placeholder="Ej. Molino Cañuelas"
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                select
+                label="Categoría / Tipo"
+                fullWidth
+                size="small"
+                value={formState.tipo}
+                onChange={(e) => setFormState({ ...formState, tipo: e.target.value })}
+              >
+                {opciones(tiposMateriaPrima, editingMP?.tipo).map(r => r.id).map((tipo) => (
+                  <MenuItem key={nombreCatalogo(tiposMateriaPrima, tipo)} value={nombreCatalogo(tiposMateriaPrima, tipo)}>
+                    {nombreCatalogo(tiposMateriaPrima, tipo)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                select
+                label="Unidad de Medida"
+                fullWidth
+                size="small"
+                value={formState.unidad}
+                onChange={(e) => setFormState({ ...formState, unidad: e.target.value })}
+              >
+                {opciones(unidades, editingMP?.unidad).map(r => r.id).map((u) => (
+                  <MenuItem key={nombreCatalogo(unidades, u)} value={nombreCatalogo(unidades, u)}>
+                    {nombreCatalogo(unidades, u)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                label={editingMP ? 'Stock Actual en Depósito' : 'Stock Inicial en Depósito'}
+                type="number"
+                fullWidth
+                size="small"
+                value={formState.stockActual}
+                onChange={(e) => setFormState({ ...formState, stockActual: e.target.value })}
+                helperText={editingMP ? 'Modificá las existencias disponibles directamente' : 'Cantidad inicial con la que ingresa al catálogo'}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                label="Stock Mínimo de Seguridad"
+                type="number"
+                fullWidth
+                size="small"
+                value={formState.stockMinimo}
+                onChange={(e) => setFormState({ ...formState, stockMinimo: e.target.value })}
+                helperText="Dispara alerta cuando las existencias caigan por debajo de este valor"
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}   >
+              <TextField
+                select
+                label="Estado"
+                fullWidth
+                size="small"
+                value={formState.estado}
+                onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
+              >
+                <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
+                <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
+              </TextField>
+            </Grid>
+
+          </Grid>
+        </FormBlock>
+</FormPage>{formNotification}</>);
   return (
     <Box sx={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* ── Barra de Búsqueda, Filtros y Resumen con Chips ── */}
@@ -453,142 +595,7 @@ export const MateriaPrimaScreen = () => {
 
 
       {/* ── Modal: Alta / Edición de Materia Prima ─────────────── */}
-      <Dialog
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        maxWidth="md"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: '14px' } }}
-      >
-        <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
-          {editingMP ? `Editar Materia Prima: ${editingMP.nombre}` : 'Nueva Materia Prima'}
-        </DialogTitle>
-        <Divider />
-        <DialogContent sx={{ pt: 2.5 }}>
-          <Grid container spacing={2}>
-            {editingMP && <Grid item xs={12} sm={4}>
-              <TextField
-                label="Código"
-                fullWidth
-                size="small"
-                value={formState.codigo}
-                disabled
-                helperText="Asignado automáticamente"
-              />
-            </Grid>}
-            <Grid item xs={12} sm={editingMP ? 5 : 9}>
-              <TextField
-                label="Nombre de la Materia Prima"
-                fullWidth
-                size="small"
-                value={formState.nombre}
-                onChange={(e) => setFormState({ ...formState, nombre: e.target.value })}
-                placeholder="Ej. Harina de Trigo 0000 Especial"
-                required
-                autoFocus
-              />
-            </Grid>
 
-            <Grid item xs={12} sm={3}>
-              <TextField
-                label="Marca Comercial"
-                fullWidth
-                size="small"
-                value={formState.marca}
-                onChange={(e) => setFormState({ ...formState, marca: e.target.value })}
-                placeholder="Ej. Molino Cañuelas"
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <TextField
-                select
-                label="Categoría / Tipo"
-                fullWidth
-                size="small"
-                value={formState.tipo}
-                onChange={(e) => setFormState({ ...formState, tipo: e.target.value })}
-              >
-                {opciones(tiposMateriaPrima, editingMP?.tipo).map(r => r.id).map((tipo) => (
-                  <MenuItem key={nombreCatalogo(tiposMateriaPrima, tipo)} value={nombreCatalogo(tiposMateriaPrima, tipo)}>
-                    {nombreCatalogo(tiposMateriaPrima, tipo)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <TextField
-                select
-                label="Unidad de Medida"
-                fullWidth
-                size="small"
-                value={formState.unidad}
-                onChange={(e) => setFormState({ ...formState, unidad: e.target.value })}
-              >
-                {opciones(unidades, editingMP?.unidad).map(r => r.id).map((u) => (
-                  <MenuItem key={nombreCatalogo(unidades, u)} value={nombreCatalogo(unidades, u)}>
-                    {nombreCatalogo(unidades, u)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <TextField
-                label={editingMP ? 'Stock Actual en Depósito' : 'Stock Inicial en Depósito'}
-                type="number"
-                fullWidth
-                size="small"
-                value={formState.stockActual}
-                onChange={(e) => setFormState({ ...formState, stockActual: e.target.value })}
-                helperText={editingMP ? 'Modificá las existencias disponibles directamente' : 'Cantidad inicial con la que ingresa al catálogo'}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <TextField
-                label="Stock Mínimo de Seguridad"
-                type="number"
-                fullWidth
-                size="small"
-                value={formState.stockMinimo}
-                onChange={(e) => setFormState({ ...formState, stockMinimo: e.target.value })}
-                helperText="Dispara alerta cuando las existencias caigan por debajo de este valor"
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <TextField
-                select
-                label="Estado"
-                fullWidth
-                size="small"
-                value={formState.estado}
-                onChange={(e) => setFormState({ ...formState, estado: e.target.value })}
-              >
-                <MenuItem value="Activo">{nombreEstado('Activo')}</MenuItem>
-                <MenuItem value="Inactivo">{nombreEstado('Inactivo')}</MenuItem>
-              </TextField>
-            </Grid>
-
-          </Grid>
-        </DialogContent>
-        <Divider />
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setModalOpen(false)} color="inherit" sx={{ textTransform: 'none', fontWeight: 600 }}>
-            Cancelar
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={handleSave}
-            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px', px: 3 }}
-          >
-            {editingMP ? 'Guardar Cambios' : 'Crear Materia Prima'}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* ── Modal: Detalle de Materia Prima ──────────────────── */}
       <Dialog
@@ -757,21 +764,7 @@ export const MateriaPrimaScreen = () => {
       </Dialog>
 
       {/* ── Snackbar Notificaciones ─────────────────────────── */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          variant="filled"
-          sx={{ width: '100%', borderRadius: '10px' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      {formNotification}
     </Box>
   );
 };

@@ -1,3 +1,4 @@
+import FormPage from '../../components/shared/FormPage';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import HighlightOffIcon from '@mui/icons-material/HighlightOff';
@@ -94,6 +95,55 @@ export default function PresupuestoProveedorScreen() {
     const remove = <RecordIcon onClick={() => { setDetailId(null); setDeleting(p); }} label="Eliminar" color="error"><DeleteOutlineIcon /></RecordIcon>;
     return <>{showDetail && <RecordIcon onClick={() => setDetailId(p.id)} label="Ver detalle" color="default"><VisibilityOutlinedIcon /></RecordIcon>}{effectiveStatus(p) === 'Pendiente' && <><RecordIcon label="Aceptar presupuesto" color="success" onClick={() => changeStatus(p, 'Aprobado')}><CheckCircleOutlinedIcon /></RecordIcon><RecordIcon label="Rechazar presupuesto" color="error" onClick={() => changeStatus(p, 'Rechazado')}><HighlightOffIcon /></RecordIcon></>}{validBudget(p) && <RecordIcon label="Crear orden" color="primary" onClick={() => { setDetailId(null); setBudgetForOrder(p); }}><AddIcon /></RecordIcon>}{edit}{remove}</>;
   };
+  if (form) return (<FormPage open={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? `Editar ${form.id}` : 'Nuevo presupuesto de proveedor'} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Registrar presupuesto'} maxWidth="lg">{form && <>
+      <FormSection number={1} title="Proveedor y vigencia"><Grid container spacing={2}><Grid size={{ xs: 12, sm: 12, md: 6 }}><TextField size="small" fullWidth autoFocus required select label="Proveedor" value={form.proveedorId} onChange={e => setForm({
+          ...form,
+          proveedorId: e.target.value
+        })}>{INITIAL_PROVEEDORES.map(p => <MenuItem key={p.id} value={p.id} sx={{
+            whiteSpace: 'normal'
+          }}>{p.razonSocial}</MenuItem>)}</TextField></Grid>
+      <Grid size={{
+            xs: 12,
+            sm: 6,
+            md: 3
+          }}><TextField size="small" fullWidth required type="date" label="Fecha de emisión" value={form.fechaEmision} onChange={e => setForm({
+              ...form,
+              fechaEmision: e.target.value
+            })} slotProps={{
+              inputLabel: {
+                shrink: true
+              }
+            }} /></Grid><Grid size={{
+            xs: 12,
+            sm: 6,
+            md: 3
+          }}><TextField size="small" fullWidth required type="date" label="Vigente hasta" value={form.validezHasta} onChange={e => setForm({
+              ...form,
+              validezHasta: e.target.value
+            })} slotProps={{
+              inputLabel: {
+                shrink: true
+              }
+            }} error={Boolean(error) && form.validezHasta < form.fechaEmision} helperText={error && form.validezHasta < form.fechaEmision ? 'Debe ser igual o posterior a la emisión.' : ''} /></Grid></Grid>
+      </FormSection><FormSection number={2} title="Insumos e importes"><DetalleItemsTable items={form.items} onChange={items => setForm({
+          ...form,
+          items
+        })} unitReadOnly />
+      </FormSection><FormSection number={3} title="Observaciones y adjunto"><TextField size="small" multiline minRows={2} label="Observaciones del presupuesto" value={form.observaciones || ''} onChange={e => setForm({
+          ...form,
+          observaciones: e.target.value
+        })} />
+      <DocumentoUploader label="Presupuesto adjunto" value={form.documentoUrl} onChange={documentoUrl => setForm({
+          ...form,
+          documentoUrl
+        })} /></FormSection>{error && <Alert severity="error">{error}</Alert>}
+    </>}</FormPage>);
+  if (budgetForOrder) return (<OrdenCompraForm key={budgetForOrder.id} open budget={budgetForOrder} presupuestos={presupuestos} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setBudgetForOrder(null)} onSave={order => {
+      setOrdenes(previous => [order, ...previous]);
+      setBudgetForOrder(null);
+      setDetailId(null);
+      setCreated(order);
+    }} />);
   return <ModuleSurface><Stack sx={{
       gap: 2
     }}>
@@ -120,61 +170,14 @@ export default function PresupuestoProveedorScreen() {
         render: p => <StatusChip value={effectiveStatus(p)} />
       }]} actions={actions} />
     </Stack>
-    <FormDialog open={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? `Editar ${form.id}` : 'Nuevo presupuesto de proveedor'} onSubmit={save} action={form?.id ? 'Guardar cambios' : 'Registrar presupuesto'} maxWidth="lg">{form && <>
-      <FormSection number={1} title="Proveedor y vigencia"><Grid container spacing={2}><Grid size={{ xs: 12, sm: 12, md: 6 }}><TextField fullWidth autoFocus required select label="Proveedor" value={form.proveedorId} onChange={e => setForm({
-          ...form,
-          proveedorId: e.target.value
-        })}>{INITIAL_PROVEEDORES.map(p => <MenuItem key={p.id} value={p.id} sx={{
-            whiteSpace: 'normal'
-          }}>{p.razonSocial}</MenuItem>)}</TextField></Grid>
-      <Grid size={{
-            xs: 12,
-            sm: 6,
-            md: 3
-          }}><TextField fullWidth required type="date" label="Fecha de emisión" value={form.fechaEmision} onChange={e => setForm({
-              ...form,
-              fechaEmision: e.target.value
-            })} slotProps={{
-              inputLabel: {
-                shrink: true
-              }
-            }} /></Grid><Grid size={{
-            xs: 12,
-            sm: 6,
-            md: 3
-          }}><TextField fullWidth required type="date" label="Vigente hasta" value={form.validezHasta} onChange={e => setForm({
-              ...form,
-              validezHasta: e.target.value
-            })} slotProps={{
-              inputLabel: {
-                shrink: true
-              }
-            }} error={Boolean(error) && form.validezHasta < form.fechaEmision} helperText={error && form.validezHasta < form.fechaEmision ? 'Debe ser igual o posterior a la emisión.' : ''} /></Grid></Grid>
-      </FormSection><FormSection number={2} title="Insumos e importes"><DetalleItemsTable items={form.items} onChange={items => setForm({
-          ...form,
-          items
-        })} unitReadOnly />
-      </FormSection><FormSection number={3} title="Observaciones y adjunto"><TextField multiline minRows={2} label="Observaciones del presupuesto" value={form.observaciones || ''} onChange={e => setForm({
-          ...form,
-          observaciones: e.target.value
-        })} />
-      <DocumentoUploader label="Presupuesto adjunto" value={form.documentoUrl} onChange={documentoUrl => setForm({
-          ...form,
-          documentoUrl
-        })} /></FormSection>{error && <Alert severity="error">{error}</Alert>}
-    </>}</FormDialog>
+
     <FormDialog open={Boolean(selected)} onClose={() => setDetailId(null)} title="Detalle del presupuesto" maxWidth="lg" footerActions={selected && actions(selected, false)}>{selected && <>
       <ComprobanteDetalle tipo="Presupuesto de proveedor" numero={selected.id} estado={effectiveStatus(selected)} emisor={selected.proveedorNombre} items={selected.items} total={selected.total} observaciones={selected.observaciones} fields={[
         { label: 'Cliente', value: 'PastaFab' }, { label: 'CUIT del proveedor', value: selected.cuit }, { label: 'Fecha de emisión', value: selected.fechaEmision }, { label: 'Válido hasta', value: selected.validezHasta },
       ]} />
       {selected.documentoUrl && <DocumentoUploader label="Documento del proveedor" value={selected.documentoUrl} readOnly />}
     </>}</FormDialog>
-    {budgetForOrder && <OrdenCompraForm key={budgetForOrder.id} open budget={budgetForOrder} presupuestos={presupuestos} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setBudgetForOrder(null)} onSave={order => {
-      setOrdenes(previous => [order, ...previous]);
-      setBudgetForOrder(null);
-      setDetailId(null);
-      setCreated(order);
-    }} />}
+
     <FormDialog open={Boolean(created)} onClose={() => setCreated(null)} title="Orden de compra emitida" maxWidth="lg">{created && <ComprobanteDetalle tipo="Orden de compra" numero={created.id} estado={created.estado} items={created.items} total={created.total} observaciones={created.observaciones || created.motivo} fields={[
       { label: 'Proveedor', value: created.proveedorNombre }, { label: 'Presupuesto de referencia', value: created.presupuestoId }, { label: 'Fecha de emisión', value: created.fechaEmision }, { label: 'Entrega estimada', value: created.fechaEntregaEstimada }, { label: 'Condición de pago', value: created.formaPago },
     ]} />}</FormDialog>
