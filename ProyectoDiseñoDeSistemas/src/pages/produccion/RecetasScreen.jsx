@@ -1,4 +1,5 @@
 import FormPage from '../../components/shared/FormPage';
+import IngredientesReceta from '../../components/produccion/IngredientesReceta';
 import SelectorProductoReceta from '../../components/produccion/SelectorProductoReceta';
 import { useState, useMemo } from 'react';
 import { FormSection, RecordIcon } from "../../components/shared/ModuleUI";
@@ -13,7 +14,6 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  IconButton,
   Paper,
   Alert,
   Snackbar,
@@ -120,14 +120,6 @@ export const RecetasScreen = () => {
     setModalOpen(true);
   };
 
-  // Quitar ingrediente
-  const handleRemoveIngrediente = (mpId) => {
-    setFormState({
-      ...formState,
-      ingredientes: formState.ingredientes.filter((i) => i.materiaPrimaId !== mpId),
-    });
-  };
-
   // Guardar receta (Crear o Actualizar)
   const handleSave = () => {
     if (!formState.categoria || !Number.isFinite(Number(formState.rendimientoBase)) || Number(formState.rendimientoBase) <= 0) {
@@ -144,6 +136,11 @@ export const RecetasScreen = () => {
         message: 'Debes añadir al menos una materia prima a la receta',
         severity: 'warning',
       });
+      return;
+    }
+
+    if (formState.ingredientes.some(ingrediente => !Number.isFinite(Number(ingrediente.cantidad)) || Number(ingrediente.cantidad) <= 0)) {
+      setSnackbar({ open: true, message: 'Ingresá una cantidad mayor a cero para cada materia prima.', severity: 'warning' });
       return;
     }
 
@@ -212,22 +209,14 @@ export const RecetasScreen = () => {
             <Grid size={{ xs: 12 }}>
               <SelectorProductoReceta
                 value={formState.codigoProducto}
+                rendimiento={formState.rendimientoBase}
+                onRendimientoChange={rendimientoBase => setFormState(prev => ({ ...prev, rendimientoBase }))}
                 onChange={producto => setFormState(prev => ({
                   ...prev,
                   nombreProducto: producto?.nombre || '',
                   codigoProducto: producto?.codigo || '',
                   categoria: producto?.categoria || '',
                 }))}
-              />
-            </Grid>
-            <Grid size={{ xs: 6, sm: 2 }}   >
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Rendimiento (kg)"
-                value={formState.rendimientoBase}
-                onChange={(e) => setFormState({ ...formState, rendimientoBase: Number(e.target.value) })}
               />
             </Grid>
             {editingReceta && (
@@ -246,28 +235,13 @@ export const RecetasScreen = () => {
         </FormSection>
         <FormSection number={2} title="Ingredientes y elaboración">
           <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 7 }}   >
-              {formState.ingredientes.length === 0 ? (
-                <Alert severity="info" sx={{ py: 0 }}>Aún no hay materias primas asociadas.</Alert>
-              ) : (
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.5 }}>
-                  {formState.ingredientes.map((ing) => (
-                    <Paper key={ing.materiaPrimaId} variant="outlined" sx={{ px: 0.75, py: 0.35, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, minWidth: 0 }}>
-                      <Typography variant="caption" noWrap title={ing.nombre} sx={{ minWidth: 0, fontWeight: 600 }}>
-                        {ing.nombre}
-                      </Typography>
-                      <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>{ing.cantidad} {ing.unidad}</Typography>
-                        <IconButton size="small" aria-label={`Quitar ${ing.nombre}`} onClick={() => handleRemoveIngrediente(ing.materiaPrimaId)}>
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Box>
-                    </Paper>
-                  ))}
-                </Box>
-              )}
+            <Grid size={{ xs: 12 }}>
+              <IngredientesReceta
+                items={formState.ingredientes}
+                onChange={ingredientes => setFormState(prev => ({ ...prev, ingredientes }))}
+              />
             </Grid>
-            <Grid size={{ xs: 12, md: 5 }}   >
+            <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
                 size="small"

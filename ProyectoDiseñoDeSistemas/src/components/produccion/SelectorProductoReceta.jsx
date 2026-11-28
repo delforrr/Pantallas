@@ -8,7 +8,7 @@ const productos = PRODUCTOS_FABRICABLES.map(producto => {
   return { ...producto, idTipoDeProducto: subtipo?.idTipoDeProducto, idSubTipoProducto: subtipo?.idSubTipoProducto };
 });
 
-export default function SelectorProductoReceta({ value, onChange }) {
+export default function SelectorProductoReceta({ value, onChange, rendimiento, onRendimientoChange }) {
   const [tipo, setTipo] = useState('TODOS');
   const [subtipo, setSubtipo] = useState('TODOS');
   const [busqueda, setBusqueda] = useState('');
@@ -47,5 +47,9 @@ export default function SelectorProductoReceta({ value, onChange }) {
       noOptionsText="No se encontraron coincidencias"
       renderInput={params => <TextField {...params} label="Buscar producto" placeholder="Escribí el nombre del producto" size="small" required />}
       sx={{ flex: { sm: '1 1 220px' }, width: { xs: '100%', sm: 'auto' }, minWidth: 0 }} />
+    <TextField size="small" type="number" label="Rendimiento (kg)" value={rendimiento}
+      onChange={event => onRendimientoChange(event.target.value)} required
+      slotProps={{ htmlInput: { min: 0.01, step: 'any' } }}
+      sx={{ width: { xs: '100%', sm: 145 }, flexShrink: 0 }} />
   </Box>;
 }
