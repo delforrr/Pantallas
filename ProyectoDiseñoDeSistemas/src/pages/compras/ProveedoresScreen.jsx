@@ -1,4 +1,3 @@
-import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { useNombreEstado } from '../../context/AppContext';
 import DomicilioProveedorFields from '../../components/compras/DomicilioProveedorFields';
 import { useApp } from '../../context/AppContext';
@@ -6,12 +5,12 @@ import { calleId, localidadId, nombreCatalogo, opciones } from '../administracio
 import ComprobanteDetalle from '../../components/compras/ComprobanteDetalle';
 import { ModuleDialog as Dialog, ModuleSurface, FormSection, FormDialog, SummaryCards, ListToolbar, RecordsView, RecordIcon } from '../../components/compras/ModuleUI';
 import { useState, useMemo } from "react";
-import { Box, Typography, Button, TextField, FormControl, InputLabel, Select, MenuItem, DialogTitle, DialogContent, DialogActions, Grid } from "@mui/material";
+import { Box, Typography, Button, TextField, FormControl, InputLabel, Select, MenuItem, IconButton, DialogTitle, DialogContent, DialogActions, Grid } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import StorefrontIcon from "@mui/icons-material/Storefront";
-
+import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { INITIAL_PROVEEDORES } from "./mockData";
@@ -156,172 +155,6 @@ export const ProveedoresScreen = () => {
     setOpenDelete(false);
     setSelectedProveedor(null);
   };
-  if (openForm) return (<FormPage onSubmit={handleSaveForm} open={openForm} onClose={() => setOpenForm(false)} title={<>
-          <Box sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1.5
-        }}>
-            <Box sx={{
-            width: 42,
-            height: 42,
-            borderRadius: "12px",
-            bgcolor: "primary.main",
-            color: "white",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: 2
-          }}>
-              <StorefrontIcon />
-            </Box>
-            <Box>
-              <Typography variant="h6" sx={{
-              fontWeight: 800,
-              lineHeight: 1.2
-            }}>
-                {isEditing ? `Editar Proveedor · ${selectedProveedor?.razonSocial}` : "Registrar Nuevo Proveedor"}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Alta fiscal, condiciones de entrega y categoría de suministro de
-                insumos
-              </Typography>
-            </Box>
-          </Box>
-
-        </>} actions={<>
-          <Button variant="outlined" onClick={() => setOpenForm(false)} color="inherit" sx={{
-          fontWeight: 600
-        }}>
-            Cancelar
-          </Button>
-          <Button type="submit" variant="contained" color="primary" startIcon={<SaveIcon />} sx={{
-          px: 3,
-          fontWeight: 700,
-          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-          "&:hover": {
-            transform: "translateY(-1px)"
-          }
-        }}>
-            {isEditing ? "Guardar Cambios" : "Registrar Proveedor"}
-          </Button>
-        </>}>
-<FormBlock>
-          {/* Sección 1: Datos Fiscales */}
-          <FormSection number={1} title="Datos Fiscales y Razón Social">
-            <Grid container spacing={2}>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" label="Razón Social" autoFocus autoComplete="organization" placeholder="Ej: Molino Harinero Central S.A." value={formData.razonSocial} onChange={e => setFormData({
-                ...formData,
-                razonSocial: e.target.value
-              })} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" label="CUIT" slotProps={{ htmlInput: { inputMode: 'numeric' } }} placeholder="30-XXXXXXXX-X" value={formData.cuit} onChange={e => setFormData({
-                ...formData,
-                cuit: e.target.value
-              })} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="prov-iva-label">
-                    Condición frente al IVA
-                  </InputLabel>
-                  <Select size="small" labelId="prov-iva-label" value={formData.tipoIva ?? ''} label="Condición frente al IVA" onChange={e => setFormData({
-                  ...formData,
-                  tipoIva: e.target.value
-                })}>
-                    {opciones(catalogos.iva, selectedProveedor?.tipoIva).map(r => <MenuItem key={r.id} value={r.id}>{r.nombre}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="prov-cat-label">
-                    Categoría de Proveedor
-                  </InputLabel>
-                  <Select size="small" labelId="prov-cat-label" value={formData.categoria} label="Categoría de Proveedor" onChange={e => setFormData({
-                  ...formData,
-                  categoria: e.target.value
-                })}>
-                    <MenuItem value="Materia Prima Principal (Semestral)">
-                      Materia Prima Principal (Semestral)
-                    </MenuItem>
-                    <MenuItem value="Insumos Locales / Frescos">
-                      Insumos Locales / Frescos
-                    </MenuItem>
-                    <MenuItem value="Descartables & Packaging">
-                      Descartables & Packaging
-                    </MenuItem>
-                  </Select>
-                </FormControl>
-              </Grid>
-              {isEditing && <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="prov-estado-label">
-                      Estado del Proveedor
-                    </InputLabel>
-                    <Select size="small" labelId="prov-estado-label" value={formData.estado || "Activo"} label="Estado del Proveedor" onChange={e => setFormData({
-                  ...formData,
-                  estado: e.target.value
-                })}>
-                      <MenuItem value="Activo">
-                        {nombreEstado('Activo')}
-                      </MenuItem>
-                      <MenuItem value="Inactivo">
-                        {nombreEstado('Inactivo')}
-                      </MenuItem>
-                    </Select>
-                  </FormControl>
-                </Grid>}
-            </Grid>
-          </FormSection>
-
-          {/* Sección 2: Contacto Comercial */}
-          <FormSection number={2} title="Contacto Comercial y Comunicación">
-            <Grid container spacing={2}>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" label="Teléfono" type="tel" autoComplete="tel" placeholder="Ej: (02392) 42-8819" value={formData.telefono} onChange={e => setFormData({
-                ...formData,
-                telefono: e.target.value
-              })} required />
-              </Grid>
-              <Grid size={{
-              xs: 12,
-              sm: 6
-            }}>
-                <TextField fullWidth size="small" label="Correo Electrónico" type="email" autoComplete="email" placeholder="ventas@molinoharinas.com" value={formData.email} onChange={e => setFormData({
-                ...formData,
-                email: e.target.value
-              })} required />
-              </Grid>
-            </Grid>
-          </FormSection>
-
-          {/* Sección 3: Domicilio e Insumos */}
-          <FormSection number={3} title="Domicilio fiscal">
-            <DomicilioProveedorFields value={formData} onChange={setFormData} legacyNoNumber={isEditing && selectedProveedor?.altura === 'S/N'} />
-          </FormSection>
-        </FormBlock>
-</FormPage>);
   return <ModuleSurface>
 
       <SummaryCards items={[{
@@ -376,7 +209,221 @@ export const ProveedoresScreen = () => {
       render: p => <EstadoSelect nombreEstado={nombreEstado} value={p.estado} onChange={e => handleStatusChange(p.id, e.target.value)} ariaLabel={`Cambiar estado de ${p.razonSocial}`} />
     }]} actions={p => <><RecordIcon label="Ver detalle" onClick={() => handleOpenDetail(p)}><VisibilityOutlinedIcon /></RecordIcon><RecordIcon label="Editar" color="primary" onClick={() => handleOpenEdit(p)}><EditOutlinedIcon /></RecordIcon><RecordIcon label="Eliminar" color="error" onClick={() => handleOpenDelete(p)}><DeleteOutlineIcon /></RecordIcon></>} />
 
+      <Dialog open={openForm} onClose={() => setOpenForm(false)} maxWidth="md" fullWidth slotProps={{
+      backdrop: {
+        sx: {
+          backdropFilter: "blur(8px)",
+          backgroundColor: theme => theme.palette.mode === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(15, 23, 42, 0.45)"
+        }
+      },
+      paper: {
+        ...{
+          component: "form",
+          onSubmit: handleSaveForm,
+          sx: {
+            borderRadius: "20px",
+            overflow: "hidden",
+            boxShadow: theme => theme.palette.mode === "dark" ? "0 24px 60px rgba(0,0,0,0.6)" : "0 24px 60px rgba(15, 23, 42, 0.2)",
+            maxHeight: "92vh",
+            display: "flex",
+            flexDirection: "column"
+          }
+        }
+      }
+    }}>
+        <DialogTitle sx={{
+        p: 2.5,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc",
+        borderBottom: "1px solid",
+        borderColor: "divider"
+      }}>
+          <Box sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.5
+        }}>
+            <Box sx={{
+            width: 42,
+            height: 42,
+            borderRadius: "12px",
+            bgcolor: "primary.main",
+            color: "white",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: 2
+          }}>
+              <StorefrontIcon />
+            </Box>
+            <Box>
+              <Typography variant="h6" sx={{
+              fontWeight: 800,
+              lineHeight: 1.2
+            }}>
+                {isEditing ? `Editar Proveedor · ${selectedProveedor?.razonSocial}` : "Registrar Nuevo Proveedor"}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Alta fiscal, condiciones de entrega y categoría de suministro de
+                insumos
+              </Typography>
+            </Box>
+          </Box>
+          <IconButton aria-label="Cerrar diálogo" onClick={() => setOpenForm(false)} size="small">
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </DialogTitle>
 
+        <DialogContent sx={{
+        px: 3.5,
+        pt: "24px !important",
+        pb: 2.5,
+        display: "flex",
+        flexDirection: "column",
+        gap: 2.5,
+        overflowY: "auto"
+      }}>
+          {/* Sección 1: Datos Fiscales */}
+          <FormSection number={1} title="Datos Fiscales y Razón Social">
+            <Grid container spacing={2}>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" label="Razón Social" autoFocus autoComplete="organization" placeholder="Ej: Molino Harinero Central S.A." value={formData.razonSocial} onChange={e => setFormData({
+                ...formData,
+                razonSocial: e.target.value
+              })} required />
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" label="CUIT" slotProps={{ htmlInput: { inputMode: 'numeric' } }} placeholder="30-XXXXXXXX-X" value={formData.cuit} onChange={e => setFormData({
+                ...formData,
+                cuit: e.target.value
+              })} required />
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="prov-iva-label">
+                    Condición frente al IVA
+                  </InputLabel>
+                  <Select labelId="prov-iva-label" value={formData.tipoIva ?? ''} label="Condición frente al IVA" onChange={e => setFormData({
+                  ...formData,
+                  tipoIva: e.target.value
+                })}>
+                    {opciones(catalogos.iva, selectedProveedor?.tipoIva).map(r => <MenuItem key={r.id} value={r.id}>{r.nombre}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="prov-cat-label">
+                    Categoría de Proveedor
+                  </InputLabel>
+                  <Select labelId="prov-cat-label" value={formData.categoria} label="Categoría de Proveedor" onChange={e => setFormData({
+                  ...formData,
+                  categoria: e.target.value
+                })}>
+                    <MenuItem value="Materia Prima Principal (Semestral)">
+                      Materia Prima Principal (Semestral)
+                    </MenuItem>
+                    <MenuItem value="Insumos Locales / Frescos">
+                      Insumos Locales / Frescos
+                    </MenuItem>
+                    <MenuItem value="Descartables & Packaging">
+                      Descartables & Packaging
+                    </MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
+              {isEditing && <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="prov-estado-label">
+                      Estado del Proveedor
+                    </InputLabel>
+                    <Select labelId="prov-estado-label" value={formData.estado || "Activo"} label="Estado del Proveedor" onChange={e => setFormData({
+                  ...formData,
+                  estado: e.target.value
+                })}>
+                      <MenuItem value="Activo">
+                        {nombreEstado('Activo')}
+                      </MenuItem>
+                      <MenuItem value="Inactivo">
+                        {nombreEstado('Inactivo')}
+                      </MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>}
+            </Grid>
+          </FormSection>
+
+          {/* Sección 2: Contacto Comercial */}
+          <FormSection number={2} title="Contacto Comercial y Comunicación">
+            <Grid container spacing={2}>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" label="Teléfono" type="tel" autoComplete="tel" placeholder="Ej: (02392) 42-8819" value={formData.telefono} onChange={e => setFormData({
+                ...formData,
+                telefono: e.target.value
+              })} required />
+              </Grid>
+              <Grid size={{
+              xs: 12,
+              sm: 6
+            }}>
+                <TextField fullWidth size="small" label="Correo Electrónico" type="email" autoComplete="email" placeholder="ventas@molinoharinas.com" value={formData.email} onChange={e => setFormData({
+                ...formData,
+                email: e.target.value
+              })} required />
+              </Grid>
+            </Grid>
+          </FormSection>
+
+          {/* Sección 3: Domicilio e Insumos */}
+          <FormSection number={3} title="Domicilio fiscal">
+            <DomicilioProveedorFields value={formData} onChange={setFormData} legacyNoNumber={isEditing && selectedProveedor?.altura === 'S/N'} />
+          </FormSection>
+        </DialogContent>
+
+        <DialogActions sx={{
+        px: 3.5,
+        py: 2,
+        borderTop: "1px solid",
+        borderColor: "divider",
+        bgcolor: theme => theme.palette.mode === "dark" ? "action.hover" : "#f8fafc"
+      }}>
+          <Button variant="outlined" onClick={() => setOpenForm(false)} color="inherit" sx={{
+          fontWeight: 600
+        }}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="contained" color="primary" startIcon={<SaveIcon />} sx={{
+          px: 3,
+          fontWeight: 700,
+          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          "&:hover": {
+            transform: "translateY(-1px)"
+          }
+        }}>
+            {isEditing ? "Guardar Cambios" : "Registrar Proveedor"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Modal Dialog: Detalle de Proveedor */}
       <FormDialog open={openDetail} onClose={() => setOpenDetail(false)} title="Ficha del proveedor">{selectedProveedor && <ComprobanteDetalle numberBelowIssuer tipo="Ficha de proveedor" numero={selectedProveedor.id} estado={selectedProveedor.estado} emisor={selectedProveedor.razonSocial} fields={[{

@@ -1,7 +1,6 @@
-import FormPage from '../shared/FormPage';
 import { useState } from 'react';
 import { Alert, Box, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
-import { FormSection } from "./ModuleUI";
+import { FormSection, FormDialog } from './ModuleUI';
 import { DocumentoUploader } from './DocumentoUploader';
 import { pendingItems, receivePurchase, today } from '../../pages/compras/logic';
 export default function RecepcionForm({
@@ -40,9 +39,9 @@ export default function RecepcionForm({
       event.currentTarget.querySelector('[aria-invalid="true"], input')?.focus();
     }
   };
-  return <FormPage open onClose={onClose} title="Confirmar recepción de mercadería" onSubmit={save} action="Confirmar recepción">
+  return <FormDialog open onClose={onClose} title="Confirmar recepción de mercadería" onSubmit={save} action="Confirmar recepción">
     <FormSection number={1} title="Orden y documento de recepción"><Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
-    <TextField size="small" autoFocus required select label="Orden de compra con saldo" value={form.ordenCompraId} onChange={e => setForm({
+    <TextField autoFocus required select label="Orden de compra con saldo" value={form.ordenCompraId} onChange={e => setForm({
       ...form,
       ordenCompraId: e.target.value,
       quantities: {}
@@ -50,11 +49,11 @@ export default function RecepcionForm({
         whiteSpace: 'normal'
       }}>{o.id} · {o.proveedorNombre}</MenuItem>)}</TextField>
     {!state.ordenes.some(o => ['Enviada', 'Recibida Parcial'].includes(o.estado)) && <Alert severity="info">No hay órdenes enviadas con saldo pendiente.</Alert>}
-    <TextField size="small" required label="Número de remito del proveedor" value={form.id} onChange={e => setForm({
+    <TextField required label="Número de remito del proveedor" value={form.id} onChange={e => setForm({
       ...form,
       id: e.target.value
     })} error={Boolean(error) && state.remitos.some(r => r.id.trim().toLowerCase() === form.id.trim().toLowerCase())} helperText={error && state.remitos.some(r => r.id.trim().toLowerCase() === form.id.trim().toLowerCase()) ? 'El remito ya fue registrado.' : 'No se admite registrar el mismo remito dos veces.'} />
-    <TextField size="small" required type="date" label="Fecha de recepción" value={form.fechaEntregaReal} onChange={e => setForm({
+    <TextField required type="date" label="Fecha de recepción" value={form.fechaEntregaReal} onChange={e => setForm({
       ...form,
       fechaEntregaReal: e.target.value
     })} slotProps={{
@@ -71,7 +70,7 @@ export default function RecepcionForm({
       return <Paper key={key} variant="outlined" sx={{
         p: 2,
         minWidth: 0
-      }}><Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2, alignItems: { sm: 'center' } }}><Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 700 }}>{i.materiaPrima}</Typography><Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, m: 0, mt: 1 }}>{[['Pedido', i.cantidad], ['Recibido', i.recibida], ['Saldo', i.pendiente]].map(([label, value]) => <Box key={label}><Typography component="dt" variant="caption" color="text.secondary">{label}</Typography><Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 600 }}>{value} {i.unidad}</Typography></Box>)}</Box></Box><TextField size="small" sx={{ width: { xs: '100%', sm: 200 }, flexShrink: 0 }} type="number" label={`Aceptado ahora (${i.unidad})`} value={amount} disabled={!i.pendiente} onChange={e => setForm({
+      }}><Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2, alignItems: { sm: 'center' } }}><Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 700 }}>{i.materiaPrima}</Typography><Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, m: 0, mt: 1 }}>{[['Pedido', i.cantidad], ['Recibido', i.recibida], ['Saldo', i.pendiente]].map(([label, value]) => <Box key={label}><Typography component="dt" variant="caption" color="text.secondary">{label}</Typography><Typography component="dd" variant="body2" sx={{ m: 0, fontWeight: 600 }}>{value} {i.unidad}</Typography></Box>)}</Box></Box><TextField sx={{ width: { xs: '100%', sm: 200 }, flexShrink: 0 }} type="number" label={`Aceptado ahora (${i.unidad})`} value={amount} disabled={!i.pendiente} onChange={e => setForm({
             ...form,
             quantities: {
               ...form.quantities,
@@ -87,7 +86,7 @@ export default function RecepcionForm({
             }
           }} error={invalid} helperText={invalid ? `Ingresá una cantidad entre 0 y ${i.pendiente}.` : `Saldo tras confirmar: ${Math.max(0, i.pendiente - (Number(amount) || 0))} ${i.unidad}`} /></Stack></Paper>;
     })}
-    </FormSection>}<FormSection number={pending.length ? 3 : 2} title="Observaciones y adjunto"><TextField size="small" multiline minRows={2} label="Observaciones de recepción" value={form.observaciones} onChange={e => setForm({
+    </FormSection>}<FormSection number={pending.length ? 3 : 2} title="Observaciones y adjunto"><TextField multiline minRows={2} label="Observaciones de recepción" value={form.observaciones} onChange={e => setForm({
       ...form,
       observaciones: e.target.value
     })} />
@@ -97,5 +96,5 @@ export default function RecepcionForm({
     })} />
     </FormSection>
     {error && <Alert severity="error">{error}</Alert>}
-  </FormPage>;
+  </FormDialog>;
 }

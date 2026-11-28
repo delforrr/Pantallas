@@ -38,19 +38,6 @@ export default function OrdenCompraScreen() {
       ordenes: previous.ordenes.map(order => order.id === o.id ? { ...order, estado: 'Enviada' } : order)
     }))}><SendOutlinedIcon /></RecordIcon>}{['Enviada', 'Recibida Parcial'].includes(o.estado) && <RecordIcon label="Recibir mercadería" color="primary" onClick={() => { setDetailId(null); setReceiving(o.id); }}><Inventory2OutlinedIcon /></RecordIcon>}{edit}{remove}</>;
   };
-  if (form) return (<OrdenCompraForm key={form.id || 'new'} open initial={form.id ? form : undefined} presupuestos={INITIAL_PRESUPUESTOS} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setForm(null)} onSave={order => {
-      setData(previous => ({
-        ...previous,
-        ordenes: form.id ? previous.ordenes.map(o => o.id === order.id ? order : o) : [order, ...previous.ordenes]
-      }));
-      setForm(null);
-      setNotice(`Orden ${order.id} guardada.`);
-    }} />);
-  if (receiving) return (<RecepcionForm key={receiving} state={data} initialOrder={receiving} onClose={() => setReceiving(null)} onReceive={(next, receipt) => {
-      setData(next);
-      setReceiving(null);
-      setNotice(`Remito ${receipt.id} confirmado. Stock y saldo de la orden actualizados.`);
-    }} />);
   return <ModuleSurface><Stack sx={{
       gap: 2
     }}>
@@ -77,8 +64,19 @@ export default function OrdenCompraScreen() {
         render: o => <StatusChip value={o.estado} />
       }]} actions={actions} />
     </Stack>
-
-
+    {form && <OrdenCompraForm key={form.id || 'new'} open initial={form.id ? form : undefined} presupuestos={INITIAL_PRESUPUESTOS} proveedores={INITIAL_PROVEEDORES} ordenes={ordenes} onClose={() => setForm(null)} onSave={order => {
+      setData(previous => ({
+        ...previous,
+        ordenes: form.id ? previous.ordenes.map(o => o.id === order.id ? order : o) : [order, ...previous.ordenes]
+      }));
+      setForm(null);
+      setNotice(`Orden ${order.id} guardada.`);
+    }} />}
+    {receiving && <RecepcionForm key={receiving} state={data} initialOrder={receiving} onClose={() => setReceiving(null)} onReceive={(next, receipt) => {
+      setData(next);
+      setReceiving(null);
+      setNotice(`Remito ${receipt.id} confirmado. Stock y saldo de la orden actualizados.`);
+    }} />}
     <FormDialog open={Boolean(selected)} onClose={() => setDetailId(null)} title="Detalle de orden de compra" footerActions={selected && actions(selected, false)} maxWidth="lg">{selected && <>
       <ComprobanteDetalle tipo="Orden de compra" numero={selected.id} estado={selected.estado} items={selected.items} total={selected.total} observaciones={selected.observaciones || selected.motivo} fields={[
         { label: 'Proveedor', value: selected.proveedorNombre }, { label: 'CUIT', value: INITIAL_PROVEEDORES.find(p => p.id === selected.proveedorId)?.cuit },

@@ -1,11 +1,10 @@
-import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import { agruparEstados, gruposDe, gruposEstados } from './estados';
 import { useState } from 'react';
 import { Alert, Box, MenuItem, TextField } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
-import { ListToolbar, ModuleSurface, RecordIcon, RecordsView, StatusChip } from "../../components/compras/ModuleUI";
+import { FormDialog, ListToolbar, ModuleSurface, RecordIcon, RecordsView, StatusChip } from '../../components/compras/ModuleUI';
 import { useApp } from '../../context/AppContext';
 import { catalogosBase, nombreCatalogo, nombreDuplicado, opciones } from './catalogos';
 
@@ -63,38 +62,6 @@ export default function CatalogoScreen({ tipo, entidad, padre, etiquetaPadre, so
       { ...registro, id: registro.id ?? crypto.randomUUID() }, 'Cambios guardados.');
   }
 
-  if (borrador) return (<FormPage open={Boolean(borrador)} onClose={(_, motivo) => { if (motivo !== 'backdropClick') editar(null); }}
-        title={`${borrador?.id ? 'Editar' : 'Crear'} ${entidad}`} maxWidth="xs" onSubmit={enviar}
-        action={borrador?.id ? 'Guardar cambios' : `Crear ${entidad}`}
-        submitDisabled={Boolean(borrador && (soloNombre && borrador.grupos?.length === 0 || padres && !borrador.padre || empleados && !borrador.cargo.trim()))}>
-<FormBlock>
-        {borrador && <>
-          <TextField size="small" autoFocus fullWidth name="nombre" label="Nombre" value={borrador.nombre}
-            error={Boolean(error)} helperText={error}
-            onChange={e => { mostrarError(''); editar({ ...borrador, nombre: e.target.value }); }} />
-          {soloNombre && borrador.grupos && !borrador.miembros && <TextField size="small" select fullWidth label="Módulos y documentos"
-            value={borrador.grupos} helperText="Elegí al menos un módulo o documento."
-            slotProps={{ select: { multiple: true, renderValue: ids => ids.map(id => gruposEstados[id][0]).join(', ') } }}
-            onChange={e => editar({ ...borrador, grupos: e.target.value })}>
-            {Object.entries(gruposEstados).map(([id, [nombre]]) => <MenuItem key={id} value={id}>{nombre}</MenuItem>)}
-          </TextField>}
-          {empleados && <>
-            <TextField size="small" select label="Área" value={borrador.area} disabled={Boolean(borrador.id)}
-              onChange={e => editar({ ...borrador, area: e.target.value, cargo: '' })}>
-              {['Producción', 'Mantenimiento', 'Ventas'].map(area => <MenuItem key={area} value={area}>{area}</MenuItem>)}
-            </TextField>
-            <TextField size="small" select label="Cargo" value={borrador.cargo} required
-              onChange={e => editar({ ...borrador, cargo: e.target.value })}>
-              {cargos.map(cargo => <MenuItem key={cargo} value={cargo}>{cargo}</MenuItem>)}
-            </TextField>
-          </>}
-          {padres && <TextField size="small" select fullWidth label={etiquetaPadre} value={borrador.padre}
-            disabled={Boolean(borrador.id)} onChange={e => editar({ ...borrador, padre: e.target.value })}>
-            {opciones(borrador.id ? padres : padresActivos, borrador.padre).map(r => <MenuItem key={r.id} value={r.id}>{nombrePadre(r.id)}</MenuItem>)}
-          </TextField>}
-        </>}
-      </FormBlock>
-</FormPage>);
   return (
     <ModuleSurface>
       <Box sx={{
@@ -147,7 +114,36 @@ export default function CatalogoScreen({ tipo, entidad, padre, etiquetaPadre, so
           </RecordIcon>}
         </>}
       />
-
+      <FormDialog open={Boolean(borrador)} onClose={(_, motivo) => { if (motivo !== 'backdropClick') editar(null); }}
+        title={`${borrador?.id ? 'Editar' : 'Crear'} ${entidad}`} maxWidth="xs" onSubmit={enviar}
+        action={borrador?.id ? 'Guardar cambios' : `Crear ${entidad}`}
+        submitDisabled={Boolean(borrador && (soloNombre && borrador.grupos?.length === 0 || padres && !borrador.padre || empleados && !borrador.cargo.trim()))}>
+        {borrador && <>
+          <TextField autoFocus fullWidth name="nombre" label="Nombre" value={borrador.nombre}
+            error={Boolean(error)} helperText={error}
+            onChange={e => { mostrarError(''); editar({ ...borrador, nombre: e.target.value }); }} />
+          {soloNombre && borrador.grupos && !borrador.miembros && <TextField select fullWidth label="Módulos y documentos"
+            value={borrador.grupos} helperText="Elegí al menos un módulo o documento."
+            slotProps={{ select: { multiple: true, renderValue: ids => ids.map(id => gruposEstados[id][0]).join(', ') } }}
+            onChange={e => editar({ ...borrador, grupos: e.target.value })}>
+            {Object.entries(gruposEstados).map(([id, [nombre]]) => <MenuItem key={id} value={id}>{nombre}</MenuItem>)}
+          </TextField>}
+          {empleados && <>
+            <TextField select label="Área" value={borrador.area} disabled={Boolean(borrador.id)}
+              onChange={e => editar({ ...borrador, area: e.target.value, cargo: '' })}>
+              {['Producción', 'Mantenimiento', 'Ventas'].map(area => <MenuItem key={area} value={area}>{area}</MenuItem>)}
+            </TextField>
+            <TextField select label="Cargo" value={borrador.cargo} required
+              onChange={e => editar({ ...borrador, cargo: e.target.value })}>
+              {cargos.map(cargo => <MenuItem key={cargo} value={cargo}>{cargo}</MenuItem>)}
+            </TextField>
+          </>}
+          {padres && <TextField select fullWidth label={etiquetaPadre} value={borrador.padre}
+            disabled={Boolean(borrador.id)} onChange={e => editar({ ...borrador, padre: e.target.value })}>
+            {opciones(borrador.id ? padres : padresActivos, borrador.padre).map(r => <MenuItem key={r.id} value={r.id}>{nombrePadre(r.id)}</MenuItem>)}
+          </TextField>}
+        </>}
+      </FormDialog>
       </Box>
     </ModuleSurface>
   );

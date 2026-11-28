@@ -1,4 +1,3 @@
-import FormPage, { FormBlock } from '../../components/shared/FormPage';
 import DomicilioProveedorFields from '../../components/compras/DomicilioProveedorFields';
 import { useApp } from '../../context/AppContext';
 import { calleId, localidadId, nombreCatalogo, opciones } from '../administracion/catalogos';
@@ -216,147 +215,6 @@ export const ClientesScreen = () => {
     return <Chip label="Inactivo" color="default" size="small" />;
   };
 
-  if (openForm) return (<FormPage open={openForm} onClose={() => setOpenForm(false)} title={<>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <PersonIcon color="primary" />
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              {isEditing ? `Editar Cliente ID #${selectedCliente?.idCliente}` : 'Registrar Nuevo Cliente'}
-            </Typography>
-          </Box>
-
-        </>} actions={<>
-          <Button onClick={() => setOpenForm(false)} color="inherit">Cancelar</Button>
-          <Button variant="contained" color="primary" startIcon={<SaveIcon />} onClick={handleSave} sx={{ px: 3, fontWeight: 700 }}>
-            {isEditing ? 'Guardar Cambios' : 'Guardar Cliente'}
-          </Button>
-        </>}>
-<FormBlock>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Sección 1: Datos Identificatorios & Fiscales */}
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                <StorefrontIcon fontSize="small" /> 1. Datos Identificatorios & Fiscales
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 8 }}   >
-                  <TextField
-                    label="Razón Social / Nombre Comercial"
-                    fullWidth
-                    required
-                    size="small"
-                    value={formData.razonSocial}
-                    onChange={(e) => setFormData({ ...formData, razonSocial: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 4 }}   >
-                  <TextField
-                    label="CUIT / CUIL / DNI"
-                    fullWidth
-                    required
-                    size="small"
-                    value={formData.cuit}
-                    onChange={(e) => setFormData({ ...formData, cuit: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}   >
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="cliente-iva-label">Condición frente al IVA</InputLabel>
-                    <Select size="small"
-                      value={formData.tipoIva}
-                      labelId="cliente-iva-label"
-                      label="Condición frente al IVA"
-                      onChange={(e) => setFormData({ ...formData, tipoIva: e.target.value })}
-                    >
-                      {opciones(iva, selectedCliente?.tipoIva).map(r => <MenuItem key={r.id} value={r.id}>{r.nombre}</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </Grid>
-              </Grid>
-            </Box>
-
-            <Divider />
-
-            {/* Sección 2: Contacto & Domicilio */}
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                <PlaceIcon fontSize="small" /> 2. Contacto & Domicilio de Entrega
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}   >
-                  <TextField
-                    label="Persona de Contacto / Responsable"
-                    fullWidth
-                    size="small"
-                    value={formData.responsable}
-                    onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}   >
-                  <TextField
-                    label="Teléfono de Contacto"
-                    fullWidth
-                    size="small"
-                    value={formData.telefono}
-                    onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 12 }}   >
-                  <TextField
-                    label="Correo Electrónico"
-                    fullWidth
-                    type="email"
-                    size="small"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  />
-                </Grid>
-              </Grid>
-              <Box sx={{ mt: 2 }}>
-                <DomicilioProveedorFields value={formData} onChange={setFormData} />
-              </Box>
-            </Box>
-
-            <Divider />
-
-            {/* Sección 3: Condición Comercial & Crédito */}
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                <CreditCardIcon fontSize="small" /> 3. Condición Comercial & Cuenta Corriente
-              </Typography>
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: '10px' }}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={formData.aceptaCredito}
-                      onChange={(e) => setFormData({ ...formData, aceptaCredito: e.target.checked })}
-                      color="primary"
-                    />
-                  }
-                  label={
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      Habilitar Venta con Pago Mensual / Cuenta Corriente (Requiere Aprobación)
-                    </Typography>
-                  }
-                />
-                {formData.aceptaCredito && (
-                  <Grid container spacing={2} sx={{ mt: 1 }}>
-                    <Grid size={{ xs: 12, sm: 6 }}   >
-                      <TextField
-                        label="Límite de Crédito Autorizado ($)"
-                        type="number"
-                        fullWidth
-                        size="small"
-                        value={formData.limiteCredito}
-                        onChange={(e) => setFormData({ ...formData, limiteCredito: parseFloat(e.target.value) || 0 })}
-                      />
-                    </Grid>
-                  </Grid>
-                )}
-              </Paper>
-            </Box>
-          </Box>
-        </FormBlock>
-</FormPage>);
   return (
     <Box sx={{ p: { xs: 1.5, md: 3 } }}>
       {/* Header */}
@@ -540,7 +398,149 @@ export const ClientesScreen = () => {
       )}
 
       {/* Modal Formulario Cliente */}
+      <Dialog open={openForm} onClose={() => setOpenForm(false)} maxWidth="md" fullWidth slotProps={{ backdrop: { sx: { backdropFilter: 'blur(4px)' } } }}>
+        <DialogTitle sx={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <PersonIcon color="primary" />
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              {isEditing ? `Editar Cliente ID #${selectedCliente?.idCliente}` : 'Registrar Nuevo Cliente'}
+            </Typography>
+          </Box>
+          <IconButton onClick={() => setOpenForm(false)}><CloseIcon /></IconButton>
+        </DialogTitle>
+        <DialogContent dividers sx={{ maxHeight: '75vh', overflowY: 'auto', p: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {/* Sección 1: Datos Identificatorios & Fiscales */}
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <StorefrontIcon fontSize="small" /> 1. Datos Identificatorios & Fiscales
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={8}>
+                  <TextField
+                    label="Razón Social / Nombre Comercial"
+                    fullWidth
+                    required
+                    size="small"
+                    value={formData.razonSocial}
+                    onChange={(e) => setFormData({ ...formData, razonSocial: e.target.value })}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    label="CUIT / CUIL / DNI"
+                    fullWidth
+                    required
+                    size="small"
+                    value={formData.cuit}
+                    onChange={(e) => setFormData({ ...formData, cuit: e.target.value })}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="cliente-iva-label">Condición frente al IVA</InputLabel>
+                    <Select
+                      value={formData.tipoIva}
+                      labelId="cliente-iva-label"
+                      label="Condición frente al IVA"
+                      onChange={(e) => setFormData({ ...formData, tipoIva: e.target.value })}
+                    >
+                      {opciones(iva, selectedCliente?.tipoIva).map(r => <MenuItem key={r.id} value={r.id}>{r.nombre}</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              </Grid>
+            </Box>
 
+            <Divider />
+
+            {/* Sección 2: Contacto & Domicilio */}
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <PlaceIcon fontSize="small" /> 2. Contacto & Domicilio de Entrega
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    label="Persona de Contacto / Responsable"
+                    fullWidth
+                    size="small"
+                    value={formData.responsable}
+                    onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    label="Teléfono de Contacto"
+                    fullWidth
+                    size="small"
+                    value={formData.telefono}
+                    onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={12}>
+                  <TextField
+                    label="Correo Electrónico"
+                    fullWidth
+                    type="email"
+                    size="small"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  />
+                </Grid>
+              </Grid>
+              <Box sx={{ mt: 2 }}>
+                <DomicilioProveedorFields value={formData} onChange={setFormData} />
+              </Box>
+            </Box>
+
+            <Divider />
+
+            {/* Sección 3: Condición Comercial & Crédito */}
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <CreditCardIcon fontSize="small" /> 3. Condición Comercial & Cuenta Corriente
+              </Typography>
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: '10px' }}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={formData.aceptaCredito}
+                      onChange={(e) => setFormData({ ...formData, aceptaCredito: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label={
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      Habilitar Venta con Pago Mensual / Cuenta Corriente (Requiere Aprobación)
+                    </Typography>
+                  }
+                />
+                {formData.aceptaCredito && (
+                  <Grid container spacing={2} sx={{ mt: 1 }}>
+                    <Grid item xs={12} sm={6}>
+                      <TextField
+                        label="Límite de Crédito Autorizado ($)"
+                        type="number"
+                        fullWidth
+                        size="small"
+                        value={formData.limiteCredito}
+                        onChange={(e) => setFormData({ ...formData, limiteCredito: parseFloat(e.target.value) || 0 })}
+                      />
+                    </Grid>
+                  </Grid>
+                )}
+              </Paper>
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setOpenForm(false)} color="inherit">Cancelar</Button>
+          <Button variant="contained" color="primary" startIcon={<SaveIcon />} onClick={handleSave} sx={{ px: 3, fontWeight: 700 }}>
+            {isEditing ? 'Guardar Cambios' : 'Guardar Cliente'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Modal Detalle / Ficha Completa del Cliente */}
       <Dialog open={openDetail} onClose={() => setOpenDetail(false)} maxWidth="md" fullWidth slotProps={{ backdrop: { sx: { backdropFilter: 'blur(4px)' } } }}>
@@ -559,7 +559,7 @@ export const ClientesScreen = () => {
             const porcentajeCredito = selectedCliente.limiteCredito > 0 
               ? Math.min(Math.round((selectedCliente.creditoUsado / selectedCliente.limiteCredito) * 100), 100) 
               : 0;
-
+            
             return (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {/* Encabezado Principal */}
@@ -591,7 +591,7 @@ export const ClientesScreen = () => {
                       <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'primary.main', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                         <PersonIcon fontSize="small" /> Datos de Contacto & Domicilio
                       </Typography>
-
+                      
                       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                           <PersonIcon color="action" fontSize="small" />
