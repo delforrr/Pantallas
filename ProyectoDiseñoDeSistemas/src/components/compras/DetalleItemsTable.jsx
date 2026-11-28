@@ -11,6 +11,7 @@ export function DetalleItemsTable({
   readOnly = false,
   unitReadOnly = true,
   priceReadOnly = false,
+  showAddButton = true,
   catalog = DEFAULT_INSUMOS_CATALOG
 }) {
   const mobile = useMediaQuery(theme => theme.breakpoints.down('sm'));
@@ -87,7 +88,7 @@ export function DetalleItemsTable({
       flexWrap: 'wrap',
       justifyContent: 'space-between'
     }}>
-      {!readOnly && <Button variant="outlined" onClick={() => onChange([...items, {
+      {!readOnly && showAddButton && <Button variant="outlined" onClick={() => onChange([...items, {
         id: Math.max(0, ...items.map(i => Number(i.id) || 0)) + 1,
         materiaPrima: '',
         unidad: '',

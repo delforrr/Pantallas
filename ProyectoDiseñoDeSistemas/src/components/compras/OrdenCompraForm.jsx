@@ -1,6 +1,7 @@
 import FormPage from '../shared/FormPage';
 import { useState } from 'react';
-import { Alert, Autocomplete, Box, Grid, MenuItem, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Grid, MenuItem, TextField, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import { FormSection } from "./ModuleUI";
 import { DetalleItemsTable } from './DetalleItemsTable';
 import { DEFAULT_INSUMOS_CATALOG } from './catalog';
@@ -93,10 +94,9 @@ export default function OrdenCompraForm({
   return <FormPage open={open} onClose={onClose} title={initial ? `Editar ${initial.id}` : 'Nueva orden de compra'} onSubmit={save} action={initial ? 'Guardar cambios' : 'Crear orden'} maxWidth="lg">
     <FormSection number={1} title="Proveedor y condiciones"><Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
     <Autocomplete options={proveedores} value={proveedorSeleccionado} disabled={Boolean(initial)} getOptionLabel={p => p?.razonSocial || ''} isOptionEqualToValue={(a,b) => a.id === b.id} onChange={(_, p) => setForm(previous => ({ ...previous, modalidad: 'directa', proveedorId: p?.id || '', presupuestoId: '', items: [] }))} renderInput={params => <TextField {...params} size="small" required label="Proveedor" placeholder="Buscar proveedor" />} />
-    {proveedorSeleccionado && <><TextField size="small" select label="Presupuesto (opcional)" value={form.presupuestoId} onChange={e => chooseBudget(e.target.value)}>{<MenuItem value="">Sin presupuesto</MenuItem>}{eligible.map(p => <MenuItem key={p.id} value={p.id} sx={{
+    <TextField size="small" select disabled={!proveedorSeleccionado || Boolean(initial)} label="Presupuesto (opcional)" value={form.presupuestoId} onChange={e => chooseBudget(e.target.value)}>{<MenuItem value="">Sin presupuesto</MenuItem>}{eligible.map(p => <MenuItem key={p.id} value={p.id} sx={{
           whiteSpace: 'normal'
-        }}>{p.id} · {p.proveedorNombre}</MenuItem>)}</TextField>{source && <Typography variant="body2" sx={{ gridColumn: '1 / -1' }}>Insumos cargados desde {source.id}.</Typography>}</>}
-    {!form.presupuestoId && proveedorSeleccionado && <TextField size="small" sx={{ gridColumn: '1 / -1' }} label="Motivo de reposición puntual" multiline minRows={2} value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} />}
+        }}>{p.id} · {p.proveedorNombre}</MenuItem>)}</TextField>{source && <Typography variant="body2" sx={{ gridColumn: '1 / -1' }}>Insumos cargados desde {source.id}.</Typography>}
     </Box><Grid container spacing={2}><Grid size={{
         xs: 12,
         sm: 6
@@ -107,12 +107,13 @@ export default function OrdenCompraForm({
           inputLabel: {
             shrink: true
           }
-        }} /></Grid></Grid>
-    <TextField size="small" sx={{ width: { xs: '100%', sm: '50%' } }} required label="Condición de pago acordada" value={form.formaPago} onChange={e => setForm({
+        }} />    <TextField size="small" fullWidth required label="Condición de pago acordada" value={form.formaPago} onChange={e => setForm({
       ...form,
       formaPago: e.target.value
     })} helperText="Por ejemplo: transferencia a 30 días fecha factura. No se calculan vencimientos." />
-    </FormSection><FormSection number={2} title="Insumos e importes">{!form.presupuestoId && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}><TextField select size="small" label="Tipo de insumo" value={tipoInsumo} onChange={e => { setTipoInsumo(e.target.value); setBusquedaInsumo(''); }} sx={{ minWidth: 170 }}><MenuItem value="TODOS">Todos los tipos</MenuItem>{[...new Set(DEFAULT_INSUMOS_CATALOG.map(i => i.unidad))].map(unidad => <MenuItem key={unidad} value={unidad}>{unidad}</MenuItem>)}</TextField><Autocomplete options={DEFAULT_INSUMOS_CATALOG.filter(i => (tipoInsumo === 'TODOS' || i.unidad === tipoInsumo) && !form.items.some(item => item.materiaPrima === i.nombre))} value={null} inputValue={busquedaInsumo} forcePopupIcon={false} disabled={!proveedorSeleccionado} onInputChange={(_, value, reason) => setBusquedaInsumo(reason === 'input' ? value : '')} onChange={(_, item) => { if (!item) return; setForm(previous => ({ ...previous, items: [...previous.items, { id: Date.now(), materiaPrima: item.nombre, unidad: item.unidad, cantidad: '', precioUnitario: item.precioSugerido, subtotal: 0 }] })); setBusquedaInsumo(''); }} getOptionLabel={item => item.nombre} noOptionsText="No se encontraron coincidencias" sx={{ width: { xs: '100%', sm: 400 } }} renderInput={params => <TextField {...params} size="small" label="Buscar materia prima" placeholder="Escribí el nombre del insumo" />} /></Box>}<DetalleItemsTable items={form.items} onChange={items => setForm({
+      </Grid></Grid>
+
+    </FormSection><FormSection number={2} title="Insumos e importes">{!form.presupuestoId && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}><TextField select size="small" label="Tipo de insumo" value={tipoInsumo} onChange={e => { setTipoInsumo(e.target.value); setBusquedaInsumo(''); }} sx={{ minWidth: 170 }}><MenuItem value="TODOS">Todos los tipos</MenuItem>{[...new Set(DEFAULT_INSUMOS_CATALOG.map(i => i.unidad))].map(unidad => <MenuItem key={unidad} value={unidad}>{unidad}</MenuItem>)}</TextField><Autocomplete options={DEFAULT_INSUMOS_CATALOG.filter(i => (tipoInsumo === 'TODOS' || i.unidad === tipoInsumo) && !form.items.some(item => item.materiaPrima === i.nombre))} value={null} inputValue={busquedaInsumo} forcePopupIcon={false} disabled={!proveedorSeleccionado} onInputChange={(_, value, reason) => setBusquedaInsumo(reason === 'input' ? value : '')} onChange={(_, item) => { if (!item) return; setForm(previous => ({ ...previous, items: [...previous.items, { id: Date.now(), materiaPrima: item.nombre, unidad: item.unidad, cantidad: '', precioUnitario: item.precioSugerido, subtotal: 0 }] })); setBusquedaInsumo(''); }} getOptionLabel={item => item.nombre} noOptionsText="No se encontraron coincidencias" sx={{ width: { xs: '100%', sm: 400 } }} renderInput={params => <TextField {...params} size="small" label="Buscar materia prima" placeholder="Escribí el nombre del insumo" />} /><Button variant="outlined" startIcon={<AddIcon />} disabled={!proveedorSeleccionado} onClick={() => setForm(previous => ({ ...previous, items: [...previous.items, { id: Date.now(), materiaPrima: '', unidad: '', cantidad: '', precioUnitario: '', subtotal: 0 }] }))}>Agregar insumo</Button></Box>}<DetalleItemsTable showAddButton={false} items={form.items} onChange={items => setForm({
       ...form,
       items
     })} unitReadOnly />
