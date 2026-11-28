@@ -1,10 +1,31 @@
-import { useState } from 'react';
-import { Autocomplete, Box, IconButton, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { useRef, useState } from 'react';
+import { Autocomplete, Box, IconButton, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { MATERIAS_PRIMAS_INICIALES } from '../../pages/produccion/mockData';
 
 const materiasPrimas = MATERIAS_PRIMAS_INICIALES.filter(item => item.estado === 'Activo');
 const tipos = [...new Set(materiasPrimas.map(item => item.tipo))];
+
+function CantidadIngrediente({ cantidad, nombre, onChange }) {
+  const [editando, setEditando] = useState(false);
+  const [borrador, setBorrador] = useState('');
+  const inputRef = useRef(null);
+  const valida = Number.isFinite(Number(borrador)) && Number(borrador) >= 0.01;
+  const guardar = () => { if (valida) onChange(Number(borrador)); setEditando(false); };
+  return editando ? <TextField variant="standard" type="number" size="small" autoFocus inputRef={inputRef}
+    value={borrador} onChange={event => setBorrador(event.target.value)} onBlur={guardar}
+    onKeyDown={event => {
+      if (event.key === 'Enter') { event.preventDefault(); if (valida) guardar(); else inputRef.current?.reportValidity(); }
+      if (event.key === 'Escape') { event.preventDefault(); setEditando(false); }
+    }} slotProps={{ input: { disableUnderline: true }, htmlInput: { min: 0.01, step: 'any', required: true, 'aria-label': `Cantidad de ${nombre}` } }} />
+    : <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.25 }}>
+      <Typography variant="body2">{cantidad}</Typography>
+      <Tooltip title="Editar cantidad"><IconButton aria-label={`Editar cantidad de ${nombre}`} onClick={() => { setBorrador(String(cantidad)); setEditando(true); }}>
+        <EditOutlinedIcon sx={{ fontSize: 16 }} />
+      </IconButton></Tooltip>
+    </Box>;
+}
 
 export default function IngredientesReceta({ items, onChange }) {
   const [tipo, setTipo] = useState('TODOS');
@@ -22,7 +43,7 @@ export default function IngredientesReceta({ items, onChange }) {
   };
 
   return <Paper variant="outlined" sx={{ p: 1.5, borderRadius: '14px', minWidth: 0 }}>
-    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: items.length ? 1 : 0 }}>
       <TextField select label="Tipo de materia prima" size="small" value={tipo} onChange={event => {
         setTipo(event.target.value); setBusqueda(''); setAbierto(false);
       }} sx={{ width: { xs: '100%', sm: 170 } }}>
@@ -38,23 +59,30 @@ export default function IngredientesReceta({ items, onChange }) {
         }}
         onChange={(_, item) => agregar(item)} noOptionsText="No se encontraron coincidencias"
         renderInput={params => <TextField {...params} label="Buscar materia prima" placeholder="Escribí el nombre de la materia prima" size="small" />}
-        sx={{ flex: '1 1 220px', minWidth: 0 }} />
+        sx={{ width: { xs: '100%', sm: 400 }, maxWidth: '100%' }} />
+      <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, ml: 'auto', mr: { sm: 4 } }}>Materias primas ({items.length})</Typography>
     </Box>
-    <Typography component="h2" variant="subtitle2" sx={{ mb: 1 }}>Materias primas ({items.length})</Typography>
-    {items.length === 0 && <Typography variant="body2" color="text.secondary">Seleccioná materias primas para agregarlas a la receta.</Typography>}
-    <Box role="list" aria-label="Materias primas de la receta">
-      {items.map(item => <Box key={item.materiaPrimaId} role="listitem" sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
-        <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{item.nombre}</Typography>
-        <TextField size="small" type="number" value={item.cantidad} required
-          onChange={event => onChange(items.map(ingrediente => ingrediente.materiaPrimaId === item.materiaPrimaId
-            ? { ...ingrediente, cantidad: event.target.value === '' ? '' : Number(event.target.value) } : ingrediente))}
-          slotProps={{ htmlInput: { min: 0.01, step: 'any', 'aria-label': `Cantidad de ${item.nombre}` }, input: { endAdornment: <InputAdornment position="end">{item.unidad}</InputAdornment> } }}
-          sx={{ width: 125, flexShrink: 0 }} />
-        <Tooltip title="Quitar materia prima"><IconButton size="small" color="error" aria-label={`Quitar ${item.nombre}`}
+    {items.length > 0 && <Box sx={{
+      '--columnas-ingrediente': { xs: 'minmax(0, 1fr) 72px 64px 32px', sm: 'minmax(0, 1fr) 90px 120px 32px' },
+      '&& .MuiInputBase-root': { minHeight: 32, borderRadius: 1 },
+      '& .MuiInputBase-input': { py: 0.5, px: 1, fontSize: '0.8125rem', textAlign: 'center' },
+      '&& .MuiIconButton-root': { minHeight: 32, minWidth: 32, p: 0.5, borderRadius: 1 },
+    }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'var(--columnas-ingrediente)', gap: 0.5, px: 1, py: 0.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+        <Typography variant="caption" color="text.secondary">Materia prima</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>Cantidad</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>Unidad</Typography>
+      </Box>
+      <Box role="list" aria-label="Materias primas de la receta">{items.map(item => <Box key={item.materiaPrimaId} role="listitem" sx={{ display: 'grid', gridTemplateColumns: 'var(--columnas-ingrediente)', gap: 0.5, alignItems: 'center', px: 1, py: 0.5, minHeight: 40, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{item.nombre}</Typography>
+        <CantidadIngrediente cantidad={item.cantidad} nombre={item.nombre}
+          onChange={cantidad => onChange(items.map(ingrediente => ingrediente.materiaPrimaId === item.materiaPrimaId ? { ...ingrediente, cantidad } : ingrediente))} />
+        <Typography variant="body2" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{item.unidad}</Typography>
+        <Tooltip title="Quitar materia prima"><IconButton color="error" aria-label={`Quitar ${item.nombre}`}
           onClick={() => onChange(items.filter(ingrediente => ingrediente.materiaPrimaId !== item.materiaPrimaId))}>
-          <DeleteIcon fontSize="small" />
+          <DeleteOutlineIcon fontSize="small" />
         </IconButton></Tooltip>
-      </Box>)}
-    </Box>
+      </Box>)}</Box>
+    </Box>}
   </Paper>;
 }
