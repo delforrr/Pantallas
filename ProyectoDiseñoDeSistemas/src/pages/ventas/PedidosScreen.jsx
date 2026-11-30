@@ -93,6 +93,8 @@ export const PedidosScreen = () => {
     señaExigida: 0,
     señaPagada: 0,
     esCanje: false,
+    idPedidoOrigen: null,
+    nroPedidoOrigen: '',
     esDonacion: false,
     descuentoAplicado: 0,
     observaciones: '',
@@ -206,8 +208,10 @@ export const PedidosScreen = () => {
       setFormData({
         ...initialFormState,
         nroPedido: generatedNro,
-        tipoPedido: 'Minorista',
+        tipoPedido: 'Canje',
         esCanje: true,
+        idPedidoOrigen: null,
+        nroPedidoOrigen: '',
         descuentoAplicado: 100,
         observaciones: '',
         items: [],
@@ -230,6 +234,45 @@ export const PedidosScreen = () => {
     setOpenForm(true);
   };
 
+  const handleCrearCanjeDePedido = (pedidoOrigen) => {
+    setIsEditing(false);
+    const nextNum = pedidos.length + 1;
+    const generatedNro = `PED-2026-00${nextNum}`;
+    const itemsCanje = (pedidoOrigen.items || []).map((i, idx) => ({
+      idDetallePedidoCliente: idx + 1,
+      idProductoCompuesto: i.idProductoCompuesto,
+      productoNombre: i.productoNombre,
+      cantidad: i.cantidad,
+      precioUnitario: 0,
+      subtotal: 0,
+    }));
+    setFormData({
+      ...initialFormState,
+      nroPedido: generatedNro,
+      tipoPedido: 'Canje',
+      esCanje: true,
+      idPedidoOrigen: pedidoOrigen.idComprobantePedidoCliente,
+      nroPedidoOrigen: pedidoOrigen.nroPedido,
+      idCliente: pedidoOrigen.idCliente,
+      clienteNombre: pedidoOrigen.clienteNombre,
+      telefonoPedido: pedidoOrigen.telefonoPedido || '',
+      calleEntrega: pedidoOrigen.calleEntrega || '',
+      alturaEntrega: pedidoOrigen.alturaEntrega || '',
+      localidadEntrega: pedidoOrigen.localidadEntrega || '',
+      domicilioEntrega: pedidoOrigen.domicilioEntrega || 'Retiro en Local Comercial',
+      conEnvio: pedidoOrigen.conEnvio ?? false,
+      idMedioDePagoCliente: pedidoOrigen.idMedioDePagoCliente || 1,
+      medioPago: pedidoOrigen.medioPago || 'Efectivo',
+      descuentoAplicado: 100,
+      observaciones: `Canje sin cargo por reposición de productos del pedido ${pedidoOrigen.nroPedido}.`,
+      items: itemsCanje,
+      ...emisionActual(),
+      fechaEntregaEstimada: '',
+    });
+    setFormError('');
+    setOpenForm(true);
+  };
+
   const handleIrAClientes = () => {
     retornoPedido = null;
     try {
@@ -244,7 +287,19 @@ export const PedidosScreen = () => {
   const handleOpenEditForm = (item) => {
     setIsEditing(true);
     setSelectedPedido(item);
-    setFormData({ ...item, conEnvio: item.conEnvio ?? Boolean(item.domicilioEntrega && item.domicilioEntrega !== 'Retiro en Local Comercial'), items: item.items.map(i => ({ ...i })), descuentoAplicado: item.esCanje || item.esDonacion || item.tipoPedido === 'Donación' ? 100 : ['Mayorista', 'Semanal'].includes(item.tipoPedido) ? 10 : item.descuentoAplicado || 0 });
+    setFormData({
+      ...item,
+      idPedidoOrigen: item.idPedidoOrigen || null,
+      nroPedidoOrigen: item.nroPedidoOrigen || '',
+      conEnvio: item.conEnvio ?? Boolean(item.domicilioEntrega && item.domicilioEntrega !== 'Retiro en Local Comercial'),
+      items: item.items.map((i) => ({ ...i })),
+      descuentoAplicado:
+        item.esCanje || item.esDonacion || item.tipoPedido === 'Donación' || item.tipoPedido === 'Canje'
+          ? 100
+          : ['Mayorista', 'Semanal'].includes(item.tipoPedido)
+          ? 10
+          : item.descuentoAplicado || 0,
+    });
     setFormError('');
     setOpenForm(true);
   };
@@ -289,6 +344,11 @@ export const PedidosScreen = () => {
     }
     if (!formData.fechaEntregaEstimada || formData.fechaEntregaEstimada < formData.fechaEmision || !formData.horaEntregaEstimada || formData.tipoPedido === 'Semanal' && !formData.diaEntregaHabitual) {
       setFormError('Completá la fecha y hora de entrega y los días del pedido semanal.');
+      return;
+    }
+
+    if (formData.esCanje && !formData.idPedidoOrigen) {
+      setFormError('Para registrar un canje es obligatorio asociar un pedido previo del cliente.');
       return;
     }
 
@@ -372,7 +432,7 @@ export const PedidosScreen = () => {
     }
   };
 
-  if (openForm) return <PedidoFormScreen datos={formData} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
+  if (openForm) return <PedidoFormScreen datos={formData} pedidos={pedidos} clientes={clientesList} onCreateCliente={handleCreateCliente} onIrAClientes={handleIrAClientes}
     onChange={datos => { setFormData(datos); setFormError(''); }} onSave={handleSave} onCancel={() => setOpenForm(false)} error={formError} isEditing={isEditing} subtotal={subtotalForm} total={totalForm} onSelectPresupuesto={handleSelectPresupuesto} />;
 
   if (openRegistrarPago && selectedPedido?.tipoPedido === 'Minorista') return (<FormPage open={openRegistrarPago} onClose={() => setOpenRegistrarPago(false)} title="Cobrar pedido minorista" actions={<>
@@ -537,7 +597,14 @@ export const PedidosScreen = () => {
                 <TableRow key={pedido.idComprobantePedidoCliente} hover>
                   <TableCell sx={{ fontWeight: 700, color: 'primary.main' }}>
                     {pedido.nroPedido}
-                    {pedido.esCanje && <Chip label="CANJE $0" color="warning" size="small" sx={{ ml: 1, fontWeight: 800 }} />}
+                    {pedido.esCanje && (
+                      <Chip
+                        label={pedido.nroPedidoOrigen ? `CANJE $0 (de ${pedido.nroPedidoOrigen})` : 'CANJE $0'}
+                        color="warning"
+                        size="small"
+                        sx={{ ml: 1, fontWeight: 800 }}
+                      />
+                    )}
                     {pedido.esDonacion && <Chip label="DONACIÓN" color="secondary" size="small" sx={{ ml: 1, fontWeight: 800 }} />}
                   </TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{pedido.clienteNombre}</TableCell>
@@ -552,6 +619,11 @@ export const PedidosScreen = () => {
                     {pedido.total > 0 && pedido.señaPagada < pedido.total && (
                       <RecordIcon label={pedido.tipoPedido === 'Minorista' ? 'Cobrar' : 'Registrar Pago / Seña'} color="success" onClick={() => handleOpenRegistrarPagoModal(pedido)}>
                         <PriceCheckIcon fontSize="small" />
+                      </RecordIcon>
+                    )}
+                    {!pedido.esCanje && !pedido.esDonacion && (
+                      <RecordIcon label="Registrar Canje de este Pedido" color="warning" onClick={() => handleCrearCanjeDePedido(pedido)}>
+                        <ChangeCircleIcon fontSize="small" />
                       </RecordIcon>
                     )}
                     <RecordIcon label="Ver Detalle" color="default" onClick={() => handleOpenDetail(pedido)}>
@@ -587,6 +659,13 @@ export const PedidosScreen = () => {
               nroDocumento={selectedPedido.nroPedido}
               headerGrid={
                 <Grid container spacing={0}>
+                  {selectedPedido.esCanje && (
+                    <Grid item xs={12} sx={{ p: 1.5, bgcolor: 'rgba(237, 108, 2, 0.12)', borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'warning.dark' }}>
+                        CANJE POR MAL ESTADO ($0) — ASOCIADO AL PEDIDO PREVIO: {selectedPedido.nroPedidoOrigen || 'No especificado'}
+                      </Typography>
+                    </Grid>
+                  )}
                   <Grid item xs={12} md={7} sx={{ p: 1.5, borderRight: { md: '1px solid rgba(128,128,128,0.3)' }, borderBottom: '1px solid rgba(128,128,128,0.3)' }}>
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary' }}>CLIENTE:</Typography>
                     <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{selectedPedido.clienteNombre}</Typography>
@@ -640,9 +719,26 @@ export const PedidosScreen = () => {
             />
           )}
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button variant="contained" onClick={() => window.print()}>Imprimir Comprobante</Button>
-          <Button variant="outlined" onClick={() => setOpenDetail(false)}>Cerrar</Button>
+        <DialogActions sx={{ p: 2, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+          <Box>
+            {selectedPedido && !selectedPedido.esCanje && !selectedPedido.esDonacion && (
+              <Button
+                variant="outlined"
+                color="warning"
+                startIcon={<ChangeCircleIcon />}
+                onClick={() => {
+                  setOpenDetail(false);
+                  handleCrearCanjeDePedido(selectedPedido);
+                }}
+              >
+                Registrar Canje de este Pedido
+              </Button>
+            )}
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button variant="contained" onClick={() => window.print()}>Imprimir Comprobante</Button>
+            <Button variant="outlined" onClick={() => setOpenDetail(false)}>Cerrar</Button>
+          </Box>
         </DialogActions>
       </Dialog>
 
